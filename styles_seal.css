@@ -1,90 +1,288 @@
+:root {
+    --bg: #fff4ec;
+    --panel: #ffffff;
+    --ink: #2b2118;
+    --muted: #7d6b5d;
+    --line: #f0ded1;
+    --accent: #e8502a;
+    --accent-ink: #ffffff;
+    --accent-soft: #fde3d9;
+    --teal: #1f8a80;
+    --shadow: 0 12px 30px rgba(78, 38, 18, 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #1a1512;
+        --panel: #241d19;
+        --ink: #f5ece5;
+        --muted: #b09a8a;
+        --line: #3a2e27;
+        --accent: #ff6a3d;
+        --accent-ink: #221009;
+        --accent-soft: #3a251c;
+        --teal: #48c5b8;
+        --shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    }
+}
+
+* {
+    box-sizing: border-box;
+}
+
 body {
-    font-family: Arial, sans-serif;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     line-height: 1.6;
     margin: 0;
-    padding: 20px;
-    background-color: #f5f5f5;
+    padding: 24px 16px 48px;
+    background-color: var(--bg);
+    color: var(--ink);
 }
 
 .container {
-    max-width: 600px;
+    max-width: 680px;
     margin: 0 auto;
-    background-color: white;
-    padding: 30px;
-    border-radius: 8px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    background-color: var(--panel);
+    padding: 28px clamp(16px, 4vw, 36px) 32px;
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+}
+
+/* Header */
+
+.page-head {
+    text-align: center;
+    margin-bottom: 28px;
 }
 
 h1 {
-    text-align: center;
-    color: #333;
+    margin: 0;
+    font-size: clamp(2rem, 7vw, 2.75rem);
+    letter-spacing: -0.02em;
+    color: var(--accent);
 }
 
-form {
+.tagline {
+    margin: 4px 0 12px;
+    color: var(--muted);
+}
+
+.badge {
+    display: inline-block;
+    padding: 3px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: default;
+}
+
+.badge-live {
+    border-color: var(--teal);
+    color: var(--teal);
+}
+
+/* Selector */
+
+.selector {
+    margin-bottom: 24px;
+}
+
+.preset-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+}
+
+.preset {
+    padding: 14px 0;
+    font-size: 1.5rem;
+    font-weight: 700;
+    font-family: inherit;
+    color: var(--ink);
+    background: var(--bg);
+    border: 2px solid var(--line);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: transform 0.08s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.preset:hover {
+    border-color: var(--accent);
+}
+
+.preset:active {
+    transform: scale(0.97);
+}
+
+.preset.selected {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+}
+
+.custom-row {
+    margin-top: 16px;
+    text-align: center;
+}
+
+.custom-row label {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-bottom: 6px;
+}
+
+.custom-input {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+}
+
+input[type="number"] {
+    width: 110px;
+    padding: 10px 12px;
+    font-size: 1rem;
+    font-family: inherit;
+    color: var(--ink);
+    background: var(--bg);
+    border: 2px solid var(--line);
+    border-radius: 10px;
+}
+
+input[type="number"]:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+/* Stage */
+
+.stage {
+    margin: 0 0 20px;
+}
+
+.stage-frame {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--accent-soft);
+    border: 1px solid var(--line);
+}
+
+#sealImage {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.stage-spinner {
+    position: absolute;
+    inset: 0;
     display: flex;
     flex-direction: column;
-    gap: 15px;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    background: rgba(20, 12, 8, 0.55);
+    color: #fff;
+    backdrop-filter: blur(2px);
 }
 
-input {
-    padding: 10px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    font-size: 16px;
+.stage-spinner p {
+    margin: 0;
+    font-size: 0.9rem;
+    letter-spacing: 0.02em;
+}
+
+.spinner {
+    border: 4px solid rgba(255, 255, 255, 0.3);
+    border-top-color: #fff;
+    border-radius: 50%;
+    width: 34px;
+    height: 34px;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .spinner { animation-duration: 3s; }
+    .preset { transition: none; }
+}
+
+figcaption {
+    margin-top: 12px;
+    text-align: center;
+}
+
+#caption {
+    display: block;
+    font-size: 1.35rem;
+    font-weight: 600;
+}
+
+.seed-note {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--muted);
+    letter-spacing: 0.03em;
+}
+
+/* Actions */
+
+.buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
 }
 
 button, .button {
-    background-color: #4285f4;
-    color: white;
-    border: none;
-    border-radius: 4px;
-    padding: 12px 20px;
-    font-size: 16px;
+    background-color: var(--accent);
+    color: var(--accent-ink);
+    border: 2px solid var(--accent);
+    border-radius: 10px;
+    padding: 12px 22px;
+    font-size: 1rem;
+    font-family: inherit;
+    font-weight: 600;
     cursor: pointer;
     text-align: center;
     text-decoration: none;
     display: inline-block;
 }
 
-button:hover, .button:hover {
-    background-color: #3367d6;
+button:hover:not(:disabled), .button:hover {
+    filter: brightness(1.08);
+}
+
+button:disabled {
+    opacity: 0.55;
+    cursor: progress;
+}
+
+.button-ghost {
+    background: transparent;
+    color: var(--accent);
+}
+
+.status {
+    margin: 16px 0 0;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: var(--accent-soft);
+    color: var(--ink);
+    font-size: 0.9rem;
+    text-align: center;
 }
 
 .hidden {
     display: none;
-}
-
-.visible {
-    display: block;
-}
-
-.spinner {
-    border: 4px solid #f3f3f3;
-    border-top: 4px solid #3498db;
-    border-radius: 50%;
-    width: 30px;
-    height: 30px;
-    animation: spin 2s linear infinite;
-    margin: 20px auto;
-}
-
-@keyframes spin {
-    0% { transform: rotate(0deg); }
-    100% { transform: rotate(360deg); }
-}
-
-#imageContainer {
-    text-align: center;
-    margin: 20px 0;
-}
-
-#generatedImage {
-    max-width: 100%;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-}
-
-.buttons {
-    text-align: center;
-    margin-top: 20px;
 }

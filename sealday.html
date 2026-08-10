@@ -3,24 +3,61 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>View Generated Image</title>
+    <title>Seal Day</title>
+    <meta name="description" content="How many phoques are we giving today? Pick a number of seals — everyone sees the same one.">
     <link rel="stylesheet" href="styles_seal.css">
 </head>
 <body>
-    <div class="container">
-        <h1>Your Generated Image</h1>
-        <div id="imageContainer">
-            <img id="generatedImage" src="" alt="Generated image will appear here">
-        </div>
-        <div id="loading" class="spinner visible"></div>
+    <main class="container">
+        <header class="page-head">
+            <h1>Seal Day</h1>
+            <p class="tagline">How many phoques are we giving today?</p>
+            <span id="syncBadge" class="badge" title="Checking the shared seal count…">local only</span>
+        </header>
+
+        <section class="selector" aria-label="Number of seals">
+            <div class="preset-row" id="presetRow">
+                <button type="button" class="preset" data-count="0" aria-pressed="false">0</button>
+                <button type="button" class="preset" data-count="1" aria-pressed="false">1</button>
+                <button type="button" class="preset" data-count="2" aria-pressed="false">2</button>
+                <button type="button" class="preset" data-count="3" aria-pressed="false">3</button>
+            </div>
+            <!-- novalidate: out-of-range numbers get clamped in JS rather than
+                 silently refused by the browser's own form validation -->
+            <form class="custom-row" id="customForm" novalidate>
+                <label for="customCount">or name your own number</label>
+                <div class="custom-input">
+                    <input type="number" id="customCount" min="0" max="99" step="1" inputmode="numeric" value="1">
+                    <button type="submit" class="button button-ghost">Set</button>
+                </div>
+            </form>
+        </section>
+
+        <figure class="stage">
+            <div class="stage-frame">
+                <img id="sealImage" src="images/oneseal.jpeg" alt="Un phoque.">
+                <div id="stageSpinner" class="stage-spinner hidden">
+                    <div class="spinner"></div>
+                    <p id="spinnerLabel">Loading…</p>
+                </div>
+            </div>
+            <figcaption>
+                <span id="caption">Un phoque.</span>
+                <span id="seedNote" class="seed-note"></span>
+            </figcaption>
+        </figure>
+
         <div class="buttons">
-            <a href="input_number_of_seal.html" class="button">change seal number</a>
+            <button type="button" id="generateBtn" class="button">Generate a new one</button>
+            <button type="button" id="restoreBtn" class="button button-ghost hidden">Back to the original</button>
         </div>
-    </div>
-    
-    <!-- Firebase SDK -->
+
+        <p id="statusLine" class="status hidden" role="status"></p>
+    </main>
+
+    <!-- Firebase SDK: the shared seal count lives in the Realtime Database -->
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
-    <script src="view_seal.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <script src="seal-app.js"></script>
 </body>
 </html>
