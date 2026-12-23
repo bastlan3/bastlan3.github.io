@@ -121,7 +121,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const count = previousCount;
         const title = phoques(count).toUpperCase();
         const seed = Math.floor(Math.random() * 1000000000);
-        displayImage(SealScene.pictureUrl(count, title, seed, nextTheme()), `New picture for ${phoques(count)}`);
+        displayImage(SealScene.pictureUrl(count, title, seed, nextTheme(count)), `New picture for ${phoques(count)}`);
         $('restoreBtn').hidden = false;
     }
 

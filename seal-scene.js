@@ -4,6 +4,7 @@
  * full pictures the page draws on request. */
 const SealScene = (function () {
     const INK = '#14112b';
+    const THIN = `stroke="${INK}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"`;
     const COATS = [
         ['#4f8f93', '#ffe3b0'], ['#35626f', '#a9d3c8'], ['#8a5a4a', '#ffcf9a'],
         ['#5b6b8c', '#dfe6ee'], ['#d9653b', '#ffd9a0'], ['#6f6a78', '#efe3d2']
@@ -50,7 +51,20 @@ const SealScene = (function () {
         if (kind === 'helmet') {
             return `<circle cx="60" cy="58" r="55" fill="#bfe6f2" fill-opacity=".28" stroke="${INK}" stroke-width="5"/><path d="M24 34c6-10 14-15 24-18" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>`;
         }
-        return '';
+        const more = {
+            snorkel: `<path d="M26 40h68v24H26z" fill="#bfe6f2" fill-opacity=".45" ${THIN}/><path d="M60 40v12M94 60h10V0" fill="none" stroke="#ee4327" stroke-width="7"/>`,
+            explorer: `<path d="M34 26C34-8 86-8 86 26z" fill="#d9b679" ${THIN}/><path d="M35 18h50" stroke="#8a5a4a" stroke-width="7"/><path d="M16 29q44-14 88 0-44 10-88 0z" fill="#d9b679" ${THIN}/>`,
+            headband: `<path d="M27 38Q60 22 93 38l-3-11Q60 10 30 27z" fill="#ee4327" ${THIN}/>`,
+            chef: `<path d="M38 26V8C18 4 24-20 42-14 48-30 74-30 78-14 98-20 102 4 82 8v18z" fill="#fff" ${THIN}/><path d="M39 17h42" stroke="${INK}" stroke-width="3"/>`,
+            witch: `<path d="M38 24L66-26l-6 14 24 36z" fill="#4b2a6b" ${THIN}/><path d="M14 27q46-14 92 0-46 12-92 0z" fill="#4b2a6b" ${THIN}/><path d="M42 18q20 6 38 0" fill="none" stroke="#ffb52e" stroke-width="6"/>`,
+            cowboy: `<path d="M36 24C36-12 50-8 60-2 70-8 84-12 84 24z" fill="#8a5a4a" ${THIN}/><path d="M8 18q12 12 52 10 40 2 52-10-6 22-52 20Q14 40 8 18z" fill="#8a5a4a" ${THIN}/>`,
+            crown: `<path d="M32 28L28-8l18 16L60-14 74 8 92-8l-4 36z" fill="#ffd84a" ${THIN}/><circle cx="60" cy="16" r="5" fill="#ee4327" ${THIN}/>`,
+            veil: `<path d="M34 24C2 50 2 110 0 138h26c-2-50 6-80 22-104zM86 24c32 26 32 86 34 114H94c2-50-6-80-22-104z" fill="#fff" fill-opacity=".85" ${THIN}/>${[36, 48, 60, 72, 84].map(function (x) { return `<circle cx="${x}" cy="${20 + Math.abs(x - 60) / 6}" r="7" fill="#ff8fa0" ${THIN}/>`; }).join('')}`,
+            plume: `<path d="M38 22C38-2 82-2 82 22z" fill="#2b5fa8" ${THIN}/><path d="M12 20q48 20 96 0-10 18-48 18T12 20z" fill="#2b5fa8" ${THIN}/><path d="M78 18C84-14 106-20 116-8c-8 0-6 8-12 12-8 6-14 6-20 18z" fill="#fff" ${THIN}/>`,
+            mop: `<path d="M24 48C18 4 102 4 96 48 88 34 32 34 24 48z" fill="#4a2a1a" ${THIN}/>`,
+            cap: `<path d="M32 30C32 0 88 0 88 30z" fill="#ee4327" ${THIN}/><path d="M60 30h50q-8-12-26-11" fill="#ee4327" ${THIN}/>`
+        };
+        return more[kind] || '';
     }
 
     // One seal looking out of the water, drawn in a 120 x 130 box.
@@ -65,7 +79,9 @@ const SealScene = (function () {
         const mouth = laughing
             ? `<path d="M47 74c4 5 22 5 26 0 2 18-5 24-13 24s-15-6-13-24z" fill="#5a1226" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/><path d="M52 88c4-5 12-5 16 0-2 6-14 6-16 0z" fill="#ff7a70"/>`
             : `<path d="M60 70v7c-4 6-11 6-14 2m14-2c4 6 11 6 14 2" fill="none" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>`;
-        return `<path d="M10 140C12 60 26 20 60 20s48 40 50 120z" fill="${coat}"/>`
+        // In a picture the back rows stand higher, so their bodies go on further down.
+        const base = look ? `<path d="M10 136h100v150H10z" fill="${coat}"/><path d="M72 136h38v150H72z" fill="${belly}" opacity=".85"/><path d="M10 136v150M110 136v150" stroke="${INK}" stroke-width="5"/>` : '';
+        return base + `<path d="M10 140C12 60 26 20 60 20s48 40 50 120z" fill="${coat}"/>`
             + `<path d="M60 20c34 0 48 40 50 120H72C84 100 84 44 60 20z" fill="${belly}" opacity=".85"/>`
             + spots
             + `<path d="M10 140C12 60 26 20 60 20s48 40 50 120" fill="none" stroke="${INK}" stroke-width="5"/>`
@@ -207,7 +223,8 @@ const SealScene = (function () {
     }
 
     /* --- new pictures, drawn here ------------------------------------------
-     * Eight settings; the seed varies colours, seals, hats and details. */
+     * Settings that suit any number, plus a few made for one number only. The
+     * seed varies colours, seals, hats and details within each. */
 
     function escapeXml(text) {
         return text.replace(/[<>&"']/g, function (c) { return `&#${c.charCodeAt(0)};`; });
@@ -308,49 +325,201 @@ const SealScene = (function () {
                     + `<path d="M-10-10h790v70q-49 50-98 0-49 50-98 0-49 50-98 0-49 50-98 0-49 50-98 0-49 50-98 0-49 50-98 0-49 50-104 0z" fill="${cloth}" ${LINE}/>`
                     + many(9, function (i) { return `<circle cx="${i * 96}" cy="604" r="15" fill="#ffe9a8" ${LINE}/>`; })
             };
+        },
+        reef: function (r) {
+            const [water, floor] = choose(r, [['#1f7f97', '#ffd98a'], ['#17496b', '#d9b679'], ['#2f9a8f', '#ffe3b0']]);
+            const weed = function (x, h, c) { return `<path d="M${x} 620q-34-${h / 4} 0-${h / 2}t0-${h / 2}q26 ${h / 4} 8 ${h / 2}t18 ${h / 2}z" fill="${c}" ${LINE}/>`; };
+            return {
+                hats: ['snorkel', 'snorkel', ''],
+                back: fill(water) + `<path d="M120-10h90L80 620H-70zM400-10h70l60 630H350zM640-10h80l190 630H760z" fill="#fff" opacity=".12"/>`
+                    + weed(50, 330, '#2f8f5a') + weed(120, 210, '#1f6b52') + weed(690, 300, '#2f8f5a')
+                    + many(5, function (i) { const x = 90 + r() * 560, y = 60 + i * 46, f = r() > 0.5 ? 1 : -1; return `<g transform="translate(${x.toFixed(0)} ${y}) scale(${f} 1)"><path d="M-28 0l-24-16v32z" fill="${choose(r, BRIGHT)}" ${LINE}/><ellipse rx="34" ry="19" fill="${choose(r, BRIGHT)}" ${LINE}/><circle cx="16" cy="-4" r="4" fill="${INK}"/></g>`; }),
+                front: `<path d="M-10 604q200-26 400 0t390-6v210H-10z" fill="${floor}" ${LINE}/><path d="M640 612v-70q-30-4-30-44M640 560q34-4 34-60M640 542v-60" fill="none" stroke="${INK}" stroke-width="30" stroke-linecap="round"/><path d="M640 612v-70q-30-4-30-44M640 560q34-4 34-60M640 542v-60" fill="none" stroke="#ff7a70" stroke-width="18" stroke-linecap="round"/>`
+                    + many(16, function () { return `<circle cx="${(r() * 768).toFixed(0)}" cy="${(r() * 560).toFixed(0)}" r="${(5 + r() * 11).toFixed(0)}" fill="#fff" fill-opacity=".3" stroke="#fff" stroke-width="3"/>`; })
+            };
+        },
+        museum: function (r) {
+            const wall = choose(r, ['#1f6b52', '#7a2418', '#2a3f6b']);
+            return {
+                hats: ['beret', 'tophat', 'plume', ''],
+                back: fill('#d9b679') + `<path d="M-10 420q200-90 400-20t400-40v300H-10z" fill="#8f9a5a"/><path d="M-10 330q120-90 230-30t240-40 320 40v90q-200-50-400 20T-10 420z" fill="#7fa3a0"/><circle cx="560" cy="170" r="46" fill="#fff4dc"/>`,
+                front: `<path fill-rule="evenodd" d="M-10-10h790v790H-10zM96 96v508h576V96z" fill="${wall}"/><path fill-rule="evenodd" d="M56 56h656v588H56zM108 108v484h552V108z" fill="#ffb52e" ${LINE}/><path d="M82 82h604v536H82z" fill="none" stroke="#a8641a" stroke-width="7" stroke-dasharray="4 20" stroke-linecap="round"/>`
+            };
+        },
+        jungle: function (r) {
+            const leaf = function (x, y, a, k, c) { return `<g transform="translate(${x} ${y}) rotate(${a}) scale(${k})"><path d="M0 0C-70-60-60-170 0-230 60-170 70-60 0 0z" fill="${c}" ${LINE}/><path d="M0-6v-190M0-60l-34-30M0-60l34-30M0-110l-34-30M0-110l34-30" fill="none" stroke="${INK}" stroke-width="4"/></g>`; };
+            const greens = ['#2f8f5a', '#1f6b52', '#5fa33f'];
+            return {
+                hats: ['explorer', 'explorer', ''],
+                back: fill(choose(r, ['#ffd98a', '#bfe0a0', '#f7a65a'])) + `<circle cx="384" cy="250" r="150" fill="#fff4dc" opacity=".7"/>`
+                    + many(10, function (i) { return leaf(-10 + i * 88, 470 + r() * 60, r() * 40 - 20, 1.25, greens[i % 3]); })
+                    + `<path d="M150-10q30 160-20 260M610-10q-20 120 30 220" fill="none" stroke="${INK}" stroke-width="13"/><path d="M150-10q30 160-20 260M610-10q-20 120 30 220" fill="none" stroke="#5fa33f" stroke-width="6"/>`,
+                front: leaf(-10, 650, 50, 1.3, greens[0]) + leaf(778, 650, -50, 1.3, greens[1]) + leaf(40, 20, 150, 1, greens[2]) + leaf(730, 20, 210, 1, greens[0])
+                    + `<path d="M-10 604q394-30 790 0v200H-10z" fill="#5a3a2a" ${LINE}/>`
+            };
+        },
+        football: function (r) {
+            const shirt = choose(r, BRIGHT);
+            return {
+                hats: ['headband', 'headband', 'cap', ''],
+                back: fill('#7fc4e0') + `<path d="M-10 170h790v260H-10z" fill="#5d5a78" ${LINE}/>`
+                    + many(96, function (i) { return `<circle cx="${(i % 24) * 33 + (Math.floor(i / 24) % 2) * 16}" cy="${200 + Math.floor(i / 24) * 46}" r="13" fill="${r() > 0.5 ? shirt : choose(r, BRIGHT)}" stroke="${INK}" stroke-width="3"/>`; })
+                    + `<path d="M-10 390h790v260H-10z" fill="#4fa86b" ${LINE}/><path d="M130 600V290h508v310" fill="none" stroke="${INK}" stroke-width="24"/><path d="M130 600V290h508v310" fill="none" stroke="#fff" stroke-width="13"/>`
+                    + many(11, function (i) { return `<path d="M${172 + i * 42} 300v300M138 ${326 + i * 26}h492" stroke="#fff" stroke-width="2" opacity=".6"/>`; }),
+                front: `<path d="M-10 600h790v200H-10z" fill="#3a8f56" ${LINE}/>` + many(4, function (i) { return `<path d="M${i * 210 - 30} 604h105l-20 170H${i * 210 - 70}z" fill="#4fa86b"/>`; })
+                    + `<g transform="translate(${r() > 0.5 ? 96 : 672} 580)"><circle r="42" fill="#fff" ${LINE}/><path d="M0-18l18 13-7 21h-22l-7-21zM0-18v-22M18-5l22-8M11 16l13 20M-11 16l-13 20M-18-5l-22-8" fill="${INK}" stroke="${INK}" stroke-width="5"/></g>`
+            };
+        },
+        kitchen: function (r) {
+            const tile = choose(r, ['#bfe6f2', '#ffd2a8', '#c9e3b4']);
+            return {
+                hats: ['chef'],
+                back: fill('#fff4dc') + many(64, function (i) { return `<rect x="${(i % 8) * 98 - 4}" y="${Math.floor(i / 8) * 98 - 4}" width="92" height="92" rx="6" fill="${(i + Math.floor(i / 8)) % 2 ? tile : '#fff'}"/>`; })
+                    + `<path d="M30 180h708v20H30z" fill="#8a5a4a" ${LINE}/>`
+                    + many(6, function (i) { const x = 70 + i * 116; return i % 2 ? `<path d="M${x} 180v-70h64v70z" fill="${choose(r, BRIGHT)}" ${LINE}/><path d="M${x - 5} 110h74V92h-74z" fill="#8a5a4a" ${LINE}/>` : `<path d="M${x} 180q-16-60 10-84V56h34v40q26 24 10 84z" fill="${choose(r, BRIGHT)}" ${LINE}/>`; }),
+                front: `<path d="M-10 600h790v200H-10z" fill="#b5653a" ${LINE}/>`
+                    + `<g transform="translate(${r() > 0.5 ? 40 : 580} 500)"><path d="M10 30h130v52q0 28-28 28H38q-28 0-28-28zM10 46h-22M140 46h22" fill="#5d5a78" ${LINE}/><path d="M2 30h146" ${LINE}/><path d="M48 12q-16-18 0-34t0-34M92 12q-16-18 0-34t0-34" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/></g>`
+            };
+        },
+        haunted: function (r) {
+            const sky = choose(r, ['#3b1a4f', '#1f2a52', '#7a3a1a']);
+            return {
+                hats: ['witch', 'witch', ''],
+                back: fill(sky) + `<circle cx="560" cy="180" r="118" fill="#ffd98a"/>`
+                    + `<path d="M40 620V330l-14-10 50-110 50 110-14 10v70h70V250l-14-10 60-140 60 140-14 10v150h70v220z" fill="#14112b" ${LINE}/><path d="M66 370h22v36H66zM218 290h22v40h-22zM160 470h22v36h-22z" fill="#ffb52e"/>`
+                    + many(5, function (i) { return `<path transform="translate(${(400 + r() * 320).toFixed(0)} ${(60 + i * 58 + r() * 20).toFixed(0)}) scale(${(0.7 + r() * 0.6).toFixed(2)})" d="M0 0q-14-20-46-14 10 6 8 20 14-6 22 4 8-10 16 4 8-14 16-4 8-10 22-4-2-14 8-20Q14-20 0 0z" fill="${INK}"/>`; }),
+                front: `<path d="M-10 610q200-40 394-6t396-10v210H-10z" fill="#2a4a3a" ${LINE}/>`
+                    + [70, 700].map(function (x) { return `<g transform="translate(${x} 580)"><path d="M0-44q4-20 20-24" fill="none" stroke="#4fa86b" stroke-width="11"/><ellipse rx="58" ry="44" fill="#ff8a2e" ${LINE}/><path d="M-30-10l12-16 12 16zM6-10l12-16 12 16zM-34 8q34 26 68 0-8 26-34 26T-34 8z" fill="${INK}"/></g>`; }).join('')
+            };
+        },
+        western: function (r) {
+            const [sky, rock, sand] = choose(r, [['#ffb648', '#c2512a', '#f2b566'], ['#ff8f6b', '#8a3a2a', '#e8a75a'], ['#8fc7d6', '#d9653b', '#ffd98a']]);
+            const cactus = function (x, k) { return `<g transform="translate(${x} 610) scale(${k})"><path d="M-22 0v-120h-26q-34 0-34-36v-44h36v38h24v-92q0-26 22-26t22 26v132h24v-48h36v54q0 36-34 36H22V0z" fill="#2f8f5a" ${LINE}/><path d="M0-20v-210" stroke="${INK}" stroke-width="4" stroke-dasharray="10 16"/></g>`; };
+            return {
+                hats: ['cowboy'],
+                back: fill(sky) + `<circle cx="384" cy="250" r="110" fill="#fff4dc"/><path d="M-10 600V260h150l24 110h40l20 230zM780 600V210H610l-30 150h-50l-30 240z" fill="${rock}" ${LINE}/><path d="M-10 310h160M-10 360h172M600 270h180M588 330h192" stroke="${INK}" stroke-width="4" opacity=".5"/>` + cactus(90, 1) + cactus(690, 0.8),
+                front: `<path d="M-10 604q394-34 790 0v200H-10z" fill="${sand}" ${LINE}/><circle cx="${(200 + r() * 360).toFixed(0)}" cy="604" r="26" fill="none" stroke="#8a5a2a" stroke-width="7" stroke-dasharray="26 7"/>`
+            };
+        },
+
+        /* made for one number */
+
+        wanted: function (r) {   // zéro: only the poster is left
+            return {
+                hideSeals: true,
+                back: fill('#8a5a4a') + many(7, function (i) { return `<path d="M-10 ${i * 112}h790" stroke="${INK}" stroke-width="6"/>`; })
+                    + `<g transform="rotate(${(r() * 8 - 4).toFixed(1)} 384 320)"><path d="M190 60h388v510H190z" fill="#ffe9bd" ${LINE}/><text x="384" y="136" text-anchor="middle" font-family="Impact, 'Arial Black', sans-serif" font-weight="900" font-size="58" fill="${INK}">DISPARU</text><path d="M228 160h312v290H228z" fill="${choose(r, ['#a5d2c6', '#ffb52e', '#d9a0b8'])}" ${LINE}/><path d="M290 447c2-140 30-230 94-230s92 90 94 230z" fill="${INK}"/><text x="384" y="432" text-anchor="middle" font-family="Impact, 'Arial Black', sans-serif" font-size="150" fill="#ffe9bd">?</text><path d="M240 484h288M270 516h228M300 546h168" stroke="${INK}" stroke-width="8" opacity=".6"/><circle cx="384" cy="76" r="11" fill="#ee4327" ${LINE}/></g>`,
+                front: ''
+            };
+        },
+        iceberg: function (r) {   // zéro: a sign and nobody
+            return {
+                hideSeals: true,
+                back: fill(choose(r, ['#8fc7d6', '#ffc9a3', '#3a2f6b'])) + `<circle cx="150" cy="140" r="58" fill="#fff4dc"/><path d="M110 620l70-170 90-40 60-130 90 60 70-40 70 160 110 160z" fill="#fff" ${LINE}/><path d="M330 280l30 130-60 90 40 120M420 340l-10 110 60 170" fill="none" stroke="#8fc7d6" stroke-width="9"/>`
+                    + `<path d="M590 610V430" stroke="${INK}" stroke-width="16"/><g transform="rotate(-5 590 410)"><path d="M480 360h220v88H480z" fill="#e8a75a" ${LINE}/><text x="590" y="419" text-anchor="middle" font-family="Impact, 'Arial Black', sans-serif" font-size="42" textLength="184" lengthAdjust="spacingAndGlyphs" fill="${INK}">PERSONNE</text></g>`,
+                front: `<path d="${WAVES}" fill="#1d5a66" ${LINE}/>`
+            };
+        },
+        king: function (r) {   // un: alone at the top
+            const cloth = choose(r, ['#c2271a', '#5b2a7a', '#1d4a8a']);
+            return {
+                wear: ['crown'],
+                back: fill('#3a1f3f') + many(6, function (i) { return `<path d="M${i * 140 - 20}-10h70v640h-70z" fill="#4a2a52"/>`; })
+                    + `<path d="M150 620V170q0-60 70-60 30-80 164-80t164 80q70 0 70 60v450z" fill="#ffb52e" ${LINE}/><path d="M200 620V190q0-40 50-40 40-60 134-60t134 60q50 0 50 40v430z" fill="${cloth}" ${LINE}/>`
+                    + many(12, function (i) { return `<circle cx="${250 + (i % 4) * 90}" cy="${170 + Math.floor(i / 4) * 110}" r="8" fill="#ffd84a" ${LINE}/>`; }),
+                front: `<path d="M-10 600h790v200H-10z" fill="${cloth}" ${LINE}/><path d="M-10 612h790" stroke="#fff" stroke-width="22"/>` + many(14, function (i) { return `<path d="M${i * 58 + 6} 606l7 14" stroke="${INK}" stroke-width="7"/>`; })
+            };
+        },
+        wedding: function (r) {   // deux
+            const sky = choose(r, ['#ffc9d2', '#bfe6f2', '#ffe3a6']);
+            const heart = function (x, y, k) { return `<path transform="translate(${x} ${y}) scale(${k})" d="M0 30C-50-6-30-40 0-18 30-40 50-6 0 30z" fill="#ee4327" ${LINE}/>`; };
+            return {
+                wear: ['veil', 'tophat'],
+                back: fill(sky) + `<path d="M90 620V330C90 90 678 90 678 330v290" fill="none" stroke="${INK}" stroke-width="42"/><path d="M90 620V330C90 90 678 90 678 330v290" fill="none" stroke="#fff" stroke-width="30"/>`
+                    + many(15, function (i) { const a = Math.PI * (1 - i / 14); return `<circle cx="${(384 + Math.cos(a) * 296).toFixed(0)}" cy="${(345 - Math.sin(a) * 195).toFixed(0)}" r="${(19 + r() * 11).toFixed(0)}" fill="${choose(r, ['#ff8fa0', '#ffb52e', '#fff4dc', '#ee4327'])}" ${LINE}/>`; })
+                    + heart(384, 240, 1.5) + heart(290, 290, 0.7) + heart(478, 290, 0.7),
+                front: `<path d="M-10 600h790v200H-10z" fill="#5fa36b" ${LINE}/>` + many(30, function () { return `<circle cx="${(r() * 768).toFixed(0)}" cy="${(r() * 590).toFixed(0)}" r="6" fill="#fff" stroke="#ff8fa0" stroke-width="3"/>`; })
+            };
+        },
+        musketeers: function (r) {   // trois: tous pour un
+            const sword = function (x, a) { return `<g transform="translate(${x} 330) rotate(${a})"><path d="M-7 0L0-290 7 0z" fill="#e6ebf2" ${LINE}/><path d="M-34 0h68" stroke="${INK}" stroke-width="18" stroke-linecap="round"/><path d="M-34 0h68" stroke="#ffb52e" stroke-width="8" stroke-linecap="round"/></g>`; };
+            return {
+                wear: ['plume', 'plume', 'plume'],
+                back: fill(choose(r, ['#ffb648', '#8fc7d6', '#e88a6a']))
+                    + `<path d="M40 620V300h90v60h120v-80h268v80h120v-60h90v320z" fill="#efe3d2" ${LINE}/><path d="M26 300l59-120 59 120zM624 300l59-120 59 120zM240 280l40-90h208l40 90z" fill="#4a6f9a" ${LINE}/><path d="M85 180v-50l40 14-40 14M683 180v-50l40 14-40 14" fill="#ee4327" ${LINE}/>`
+                    + sword(384, 0) + sword(300, 32) + sword(468, -32),
+                front: `<path d="M-10 600h790v200H-10z" fill="#5a3a2a" ${LINE}/>`
+            };
+        },
+        crossing: function (r) {   // quatre: on the way to the studio
+            return {
+                wear: ['mop', 'mop', 'mop', 'mop'],
+                inRow: true,
+                back: fill('#a9d8ea') + `<path d="M-10 420h790v200H-10z" fill="#8c8a9a" ${LINE}/>`
+                    + many(6, function (i) { const x = [30, 130, 235, 540, 640, 745][i]; return `<path d="M${x} 430V260" stroke="${INK}" stroke-width="18"/><circle cx="${x}" cy="${200 + (i % 2) * 24}" r="92" fill="${choose(r, ['#2f8f5a', '#5fa33f', '#1f6b52'])}" ${LINE}/>`; })
+                    + `<g transform="translate(76 410)"><path d="M0 60V26q0-14 16-16l30-36h74l30 36q22 2 22 20v30z" fill="${choose(r, ['#fff', '#ffb52e', '#ee4327'])}" ${LINE}/><path d="M34 8l20-24h28V8zM92 8v-24h22l20 24z" fill="#bfe6f2" ${LINE}/><circle cx="42" cy="62" r="20" fill="${INK}"/><circle cx="132" cy="62" r="20" fill="${INK}"/></g>`,
+                front: `<path d="M-10 590h790v200H-10z" fill="#4a4860" ${LINE}/>` + many(7, function (i) { return `<path d="M${i * 116 - 10} 604h72l-16 160h-86z" fill="#fff" opacity=".9"/>`; })
+            };
+        },
+        club: function (r) {   // cinq: le Club des Cinq
+            return {
+                wear: ['explorer', 'cap', '', 'headband', 'beret'],
+                back: fill(choose(r, ['#2a3f6b', '#3b1a4f', '#1d5a66'])) + many(26, function () { return `<circle cx="${(r() * 768).toFixed(0)}" cy="${(r() * 300).toFixed(0)}" r="3" fill="#fff4dc"/>`; })
+                    + `<path d="M600 160L-20 30v210z" fill="#ffd98a" opacity=".55"/><path d="M560 610l22-400h76l22 400z" fill="#fff" ${LINE}/><path d="M576 330h88l6 90H570zM562 510h116l5 90H556z" fill="#ee4327" ${LINE}/><path d="M580 210v-84h80v84z" fill="#ffd84a" ${LINE}/><path d="M568 126l52-56 52 56z" fill="#ee4327" ${LINE}/>`
+                    + `<path d="M-10 610V430q90-60 160 20t120 160z" fill="#4a3a52" ${LINE}/>`,
+                front: `<path d="M-10 604q200-30 400 0t390-6v210H-10z" fill="#d9b679" ${LINE}/><g transform="translate(700 560)"><path d="M-46 40V-4q0-30 46-30t46 30v44z" fill="#8a5a4a" ${LINE}/><path d="M-46 4h92" ${LINE}/><path d="M-9-6H9v22H-9z" fill="#ffd84a" ${LINE}/></g>`
+            };
         }
     };
+
+    // Everything not listed here suits any number.
+    const ONLY = { wanted: 0, iceberg: 0, king: 1, wedding: 2, musketeers: 3, crossing: 4, club: 5 };
+    function settingsFor(count) {
+        return Object.keys(THEMES).filter(function (t) { return !(t in ONLY) || ONLY[t] === count; });
+    }
 
     function pictureUrl(count, caption, seed, theme) {
         const r = random(seed);
         const scene = THEMES[theme](r);
         const lonely = count === 0;                       // zéro phoque: one of them minds
         const shown = lonely ? 1 : Math.min(count, 25);
-        const perRow = Math.min(shown, Math.max(3, Math.ceil(Math.sqrt(shown * 1.6))));
+        const perRow = scene.inRow ? shown : Math.min(shown, Math.max(3, Math.ceil(Math.sqrt(shown * 1.6))));
         const rows = Math.ceil(shown / perRow);
         const width = lonely ? 230 : shown === 1 ? 400 : Math.min(290, 860 / perRow);
-        const seals = many(shown, function (i) {
+        const seals = scene.hideSeals ? '' : many(shown, function (i) {
             const row = Math.floor(i / perRow);
             const inRow = Math.min(perRow, shown - row * perRow);
             const x = 384 + ((i % perRow) - (inRow - 1) / 2) * (690 / Math.max(perRow, 2)) - width / 2;
             const y = 612 - width * 1.08 - (rows - 1 - row) * width * 0.55 + r() * 18;
-            const look = { hat: scene.hats ? choose(r, scene.hats) : undefined, sad: lonely };
+            const look = { hat: scene.wear ? scene.wear[i] : scene.hats ? choose(r, scene.hats) : undefined, sad: lonely };
             return `<g transform="translate(${x.toFixed(0)} ${y.toFixed(0)}) scale(${(width / 120).toFixed(3)}) rotate(${(r() * 12 - 6).toFixed(1)} 60 130)">${sealMarkup(Math.floor(r() * 1e6), look)}</g>`;
         });
-        const size = Math.min(92, 1150 / caption.length);
+        const size = Math.min(92, 1010 / caption.length);
         const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 768" width="768" height="768">${scene.back}${seals}${scene.front}`
             + `<text x="384" y="716" text-anchor="middle" font-family="Impact, 'Arial Black', sans-serif" font-weight="900" font-size="${size.toFixed(0)}" fill="#fff4dc" stroke="${INK}" stroke-width="14" paint-order="stroke" stroke-linejoin="round">${escapeXml(caption)}</text></svg>`;
         return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
     }
 
-    // Deals the settings like cards: all of them once before any comes back,
-    // and never the same one twice in a row.
+    // Deals the settings like cards, with a separate deck for every number: all
+    // of them once before any comes back, and never the same one twice in a row.
     function dealer() {
-        let deck = [];
+        const decks = new Map();
         let last = null;
-        return function () {
-            if (!deck.length) {
-                deck = Object.keys(THEMES);
+        return function (count) {
+            let deck = decks.get(count);
+            if (!deck || !deck.length) {
+                deck = settingsFor(count);
                 for (let i = deck.length - 1; i > 0; i -= 1) {
                     const j = Math.floor(Math.random() * (i + 1));
                     [deck[i], deck[j]] = [deck[j], deck[i]];
                 }
-                if (deck[deck.length - 1] === last) deck.unshift(deck.pop());
+                decks.set(count, deck);
             }
+            if (deck[deck.length - 1] === last && deck.length > 1) deck.unshift(deck.pop());
             last = deck.pop();
             return last;
         };
     }
 
-    return { setSeals, confetti, shake, phase, bark, pictureUrl, dealer, THEMES: Object.keys(THEMES) };
+    return { setSeals, confetti, shake, phase, bark, pictureUrl, dealer, settingsFor };
 })();
