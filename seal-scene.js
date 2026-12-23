@@ -82,7 +82,9 @@ const SealScene = (function () {
         const mouth = sad ? frown : laughing ? open : smile;
         const tear = function (x, y, k) { return `<path transform="translate(${x} ${y}) scale(${k})" d="M0 0c-7 10-8 18 0 18s7-8 0-18z" fill="#8fd8f0" stroke="${INK}" stroke-width="2.5"/>`; };
         // In a picture the back rows stand higher, so their bodies go on further down.
-        const base = look ? `<path d="M10 136h100v150H10z" fill="${coat}"/><path d="M72 136h38v150H72z" fill="${belly}" opacity=".85"/><path d="M10 136v150M110 136v150" stroke="${INK}" stroke-width="5"/>` : '';
+        // Seals flying through the air need a tail instead.
+        const tail = `<path d="M14 120C-14 132-22 152-16 162 0 160 12 154 20 146zM106 120c28 12 36 32 30 42-16-2-28-8-36-16z" fill="${coat}" ${THIN}/><path d="M10 136c2 50 26 60 38 76-14 6-24 16-26 28 16 2 30-2 38-12 8 10 22 14 38 12-2-12-12-22-26-28 12-16 36-26 38-76z" fill="${coat}" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>`;
+        const base = look && look.whole ? tail : look && !look.short ? `<path d="M10 136h100v150H10z" fill="${coat}"/><path d="M72 136h38v150H72z" fill="${belly}" opacity=".85"/><path d="M10 136v150M110 136v150" stroke="${INK}" stroke-width="5"/>` : '';
         return base + `<path d="M10 140C12 60 26 20 60 20s48 40 50 120z" fill="${coat}"/>`
             + `<path d="M60 20c34 0 48 40 50 120H72C84 100 84 44 60 20z" fill="${belly}" opacity=".85"/>`
             + spots
@@ -239,6 +241,11 @@ const SealScene = (function () {
 
     function fill(colour) { return `<rect width="768" height="768" fill="${colour}"/>`; }
     function choose(r, list) { return list[Math.floor(r() * list.length)]; }
+
+    // One seal centred on a point, for scenes that arrange their own.
+    function seal(r, x, y, scale, turn, look) {
+        return `<g transform="translate(${x.toFixed(0)} ${y.toFixed(0)}) rotate(${turn.toFixed(0)}) scale(${scale.toFixed(3)}) translate(-60 -80)">${sealMarkup(Math.floor(r() * 1e6), look || {})}</g>`;
+    }
 
     // Each gives what is behind the seals, what is in front, and what they wear.
     const THEMES = {
@@ -472,13 +479,126 @@ const SealScene = (function () {
                     + `<path d="M-10 610V430q90-60 160 20t120 160z" fill="#4a3a52" ${LINE}/>`,
                 front: `<path d="M-10 604q200-30 400 0t390-6v210H-10z" fill="#d9b679" ${LINE}/><g transform="translate(700 560)"><path d="M-46 40V-4q0-30 46-30t46 30v44z" fill="#8a5a4a" ${LINE}/><path d="M-46 4h92" ${LINE}/><path d="M-9-6H9v22H-9z" fill="#ffd84a" ${LINE}/></g>`
             };
+        },
+
+        /* kaos: far more seals than anyone logged */
+
+        kaosBall: function (r) {
+            const [sky, ray] = choose(r, [['#2b0d22', '#5a1a4a'], ['#ee4327', '#ffa31f'], ['#14304a', '#2f8f8a']]);
+            const ring = function (n, radius, k, turn, look) {
+                return many(n, function (i) {
+                    const a = (i / n) * 360 + turn;
+                    return seal(r, 384 + Math.sin(a * Math.PI / 180) * radius, 325 - Math.cos(a * Math.PI / 180) * radius, k, a + r() * 16 - 8, look);
+                });
+            };
+            return {
+                back: fill(sky) + many(24, function (i) { return `<path d="M384 325L${(384 + Math.cos(i / 24 * 6.283) * 800).toFixed(0)} ${(325 + Math.sin(i / 24 * 6.283) * 800).toFixed(0)} ${(384 + Math.cos((i + 0.5) / 24 * 6.283) * 800).toFixed(0)} ${(325 + Math.sin((i + 0.5) / 24 * 6.283) * 800).toFixed(0)}z" fill="${ray}"/>`; })
+                    + ring(20, 262, 0.82, r() * 18) + ring(13, 165, 0.86, r() * 20) + ring(7, 98, 0.8, r() * 40, { short: true })
+                    + `<clipPath id="middle"><circle cx="384" cy="325" r="72"/></clipPath><circle cx="384" cy="325" r="72" fill="#ffb52e"/><g clip-path="url(#middle)">${seal(r, 384, 344, 1.05, r() * 20 - 10, { hat: '' })}</g><circle cx="384" cy="325" r="72" fill="none" ${LINE}/>`,
+                front: ''
+            };
+        },
+        kaosTornado: function (r) {
+            const [sky, wind] = choose(r, [['#8fb0a0', '#5d6b78'], ['#e8a75a', '#8a5a4a'], ['#4a3f6b', '#8c86a8']]);
+            const levels = [[70, 330], [145, 285], [220, 235], [295, 185], [370, 140], [445, 100], [520, 66]];
+            const swirl = function (level) { return `<ellipse cx="${384 + Math.sin(level[0] / 70) * 24}" cy="${level[0]}" rx="${level[1]}" ry="${level[1] * 0.2 + 14}" fill="${wind}" ${LINE}/><path d="M${384 - level[1] * 0.6} ${level[0] + 8}q${level[1] * 0.6} 34 ${level[1] * 1.2} 0" fill="none" stroke="#fff4dc" stroke-width="5" stroke-linecap="round" opacity=".6"/>`; };
+            return {
+                back: fill(sky) + `<path d="M-10 540q200-60 394-20t396-20v200H-10z" fill="#5f8f4a" ${LINE}/>`
+                    + levels.slice().reverse().map(function (level, i) {
+                        const n = Math.max(2, Math.round(level[1] / 46));
+                        return swirl(level) + many(n, function (k) {
+                            return seal(r, 384 + ((k + 0.5) / n * 2 - 1) * level[1] * 1.02 + r() * 20 - 10, level[0] + r() * 34 - 17, 0.42 + level[1] / 900, r() * 360, { whole: true });
+                        });
+                    }).join('')
+                    + `<g transform="translate(${r() > 0.5 ? 60 : 590} 490) rotate(-14)"><path d="M0 0h110v80H0z" fill="#fff4dc" ${LINE}/><path d="M-14 4L55-54 124 4z" fill="#ee4327" ${LINE}/><path d="M42 80V36h28v44" fill="#8a5a4a" ${LINE}/></g>`,
+                front: `<path d="M-10 612h790v170H-10z" fill="#4a7a3a" ${LINE}/>`
+            };
+        },
+        kaosVolcano: function (r) {
+            const sky = choose(r, ['#3a1420', '#1f2a52', '#ff8f6b']);
+            return {
+                back: fill(sky) + `<circle cx="384" cy="330" r="250" fill="#ffb52e" opacity=".35"/><path d="M300 380Q290 170 150 90 330 110 350 20q34 60 34-40 10 100 40 40 10 100 190 60-130 100-146 300z" fill="#ff8a2e" ${LINE}/>`
+                    + many(26, function (i) {
+                        const a = (i / 25 - 0.5) * 2.7, far = 130 + ((i * 7) % 5) * 52 + r() * 24;
+                        return seal(r, 384 + Math.sin(a) * far * 1.12, 345 - Math.cos(a) * far * 0.95, 0.4 + far / 900, a * 57 + r() * 50 - 25, { whole: true });
+                    }) + many(5, function (i) { return seal(r, 300 + i * 42, 312 + (i % 2) * 12, 0.62, r() * 30 - 15); })
+                    + `<path d="M-30 640L270 350q114 40 228 0L800 640z" fill="#5a3a3f" ${LINE}/><path d="M270 350q114 44 228 0l40 40q-20 70-44 16-14 110-52 30-26 150-60 10-30 70-50-20-40 60-102-36z" fill="#ee4327" ${LINE}/>`,
+                front: `<path d="M-10 606q394-24 790 0v180H-10z" fill="#2b1a2a" ${LINE}/>`
+            };
+        },
+        kaosWave: function (r) {
+            const [sky, sea, light] = choose(r, [['#ffe3b0', '#1d4a7a', '#4a8fb0'], ['#ffb6a0', '#14304a', '#2f7a8f'], ['#bfe6f2', '#1d5a66', '#3f9a96']]);
+            return {
+                back: fill(sky) + `<circle cx="600" cy="150" r="70" fill="#ee4327" ${LINE}/>`
+                    + `<path d="M-20 640V250C40 90 230 10 400 60c110 30 170 120 150 200-30-60-90-84-140-60-70 34-60 150 10 230 60 70 200 110 370 90v140z" fill="${sea}" ${LINE}/>`
+                    + `<path d="M20 600C10 380 90 180 320 130M90 620C90 440 150 280 330 220M180 630c0-120 20-220 110-290" fill="none" stroke="${light}" stroke-width="18" stroke-linecap="round"/>`
+                    + many(15, function (i) { const a = i / 14; return `<circle cx="${(250 + a * 310).toFixed(0)}" cy="${(60 + Math.pow(a, 2.4) * 190 - Math.sin(a * 3) * 18).toFixed(0)}" r="${(17 + r() * 13).toFixed(0)}" fill="#fff" ${LINE}/>`; })
+                    + many(20, function (i) { const row = Math.floor(i / 5), x = 50 + (i % 5) * 72 + row * 22 + r() * 18; return seal(r, x, 200 + row * 112 - (i % 5) * 15 + r() * 24, 0.6, r() * 90 - 25, { whole: true }); })
+                    + many(7, function (i) { return seal(r, 440 + (i % 4) * 88, 330 + Math.floor(i / 4) * 105 + r() * 40, 0.55, r() * 360, { whole: true }); }),
+                front: many(9, function (i) { return seal(r, 20 + i * 92, 590 + r() * 16, 0.72, r() * 24 - 12); }) + `<path d="${WAVES}" transform="translate(0 20)" fill="${sea}" ${LINE}/>`
+            };
+        },
+        kaosMetro: function (r) {
+            const paint = choose(r, ['#2f8f8a', '#4a6fc4', '#1f6b52']);
+            const windows = [[60, 220], [294, 180], [488, 220]];
+            return {
+                back: fill('#fff4dc') + many(120, function (i) { return `<rect x="${(i % 12) * 68 - ((Math.floor(i / 12) % 2) * 34)}" y="${Math.floor(i / 12) * 34}" width="64" height="30" rx="4" fill="#fff" stroke="#d9cdb0" stroke-width="3"/>`; })
+                    + `<path d="M214 22h340v76H214z" fill="#1d3f8a" ${LINE}/><text x="384" y="76" text-anchor="middle" font-family="Impact, 'Arial Black', sans-serif" font-size="42" textLength="290" lengthAdjust="spacingAndGlyphs" fill="#fff">PHOQUE-CITY</text>`
+                    + seal(r, 50, 96, 0.6, -10) + seal(r, 140, 88, 0.6, 7) + seal(r, 630, 92, 0.6, -6) + seal(r, 712, 100, 0.6, 9)
+                    + `<path d="M-20 170q0-44 44-44h720q44 0 44 44v440H-20z" fill="${paint}" ${LINE}/>`
+                    + windows.map(function (w, n) {
+                        const h = n === 1 ? 400 : 220;
+                        return `<svg x="${w[0]}" y="190" width="${w[1]}" height="${h}" viewBox="0 0 ${w[1]} ${h}">${`<rect width="${w[1]}" height="${h}" fill="#ffd98a"/>`}${many(n === 1 ? 15 : 12, function (i) { const cols = n === 1 ? 3 : 4; return seal(r, 24 + (i % cols) * 60 + (Math.floor(i / cols) % 2) * 16, 78 + Math.floor(i / cols) * 74 + r() * 14, 0.68, r() * 40 - 20); })}</svg><rect x="${w[0]}" y="190" width="${w[1]}" height="${h}" rx="10" fill="none" stroke="${INK}" stroke-width="9"/>`;
+                    }).join('')
+                    + `<path d="M-20 440h302v26H-20zM486 440h302v26H486z" fill="#fff4dc" ${LINE}/>`,
+                front: `<path d="M-20 590h808v200H-20z" fill="#5d5a78" ${LINE}/><path d="M-20 606h808" stroke="#ffd84a" stroke-width="12"/>`
+            };
+        },
+        kaosRain: function (r) {
+            const sky = choose(r, ['#6f8fb0', '#8c7fae', '#7fa3a0']);
+            return {
+                back: fill(sky) + many(7, function (i) { const h = 130 + r() * 170; return `<path d="M${i * 116 - 20} 620V${620 - h}h104v${h}z" fill="${choose(r, ['#ffe3b0', '#ffcf9a', '#d9a0b8', '#a5d2c6'])}" ${LINE}/>${many(6, function (k) { return `<rect x="${i * 116 + 2 + (k % 2) * 38}" y="${(640 - h + Math.floor(k / 2) * 46).toFixed(0)}" width="20" height="26" fill="${INK}"/>`; })}`; })
+                    + many(30, function () { const x = r() * 768, y = r() * 560; return `<path d="M${x.toFixed(0)} ${y.toFixed(0)}l-8 30" stroke="#d8f3ee" stroke-width="5" stroke-linecap="round"/>`; })
+                    + many(30, function (i) { return seal(r, 60 + (i % 6) * 130 + (Math.floor(i / 6) % 2) * 50 + r() * 40 - 20, 130 + Math.floor(i / 6) * 92 + r() * 40 - 20, 0.5, r() * 300 - 150, { whole: true }); })
+                    + many(5, function (i) { const x = i * 190 + 4; return `<ellipse cx="${x}" cy="40" rx="130" ry="58" fill="#5d5a78" ${LINE}/>`; }) + `<path d="M-10-10h790v56H-10z" fill="#5d5a78"/>`,
+                front: seal(r, 384, 560, 1.05, 0, { hat: '' }) + `<path d="M452 600V400" ${LINE}/><path d="M250 420c10-150 260-150 270 0-24-20-46-20-66 0-22-20-46-20-68 0-22-20-46-20-68 0-20-20-44-20-68 0z" transform="translate(50 0)" fill="#ee4327" ${LINE}/><path d="M-10 610h790v180H-10z" fill="#4a4860" ${LINE}/>`
+            };
+        },
+        kaosConcert: function (r) {
+            const lights = choose(r, [['#ee4327', '#ffb52e'], ['#d9659a', '#4a6fc4'], ['#2f8f8a', '#ffd84a']]);
+            return {
+                back: fill('#1b1238') + many(6, function (i) { return `<path d="M${i * 154} -10L${i * 154 - 150 + r() * 80} 600h190z" fill="${lights[i % 2]}" opacity=".5"/>`; })
+                    + `<path d="M110 300h548v110H110z" fill="#5a3a4a" ${LINE}/>` + [20, 638].map(function (x) { return `<path d="M${x} 130h110v270H${x}z" fill="#2b2540" ${LINE}/><circle cx="${x + 55}" cy="190" r="34" fill="#8c86a8" ${LINE}/><circle cx="${x + 55}" cy="310" r="44" fill="#8c86a8" ${LINE}/>`; }).join('')
+                    + [210, 384, 558].map(function (x, i) { return seal(r, x, 225, 1, i * 8 - 8, { hat: ['afro', 'shades', 'mop'][i] }) + `<g transform="translate(${x} 292) rotate(-28)"><path d="M20-7h100v14H20z" fill="#8a5a4a" ${LINE}/><path d="M-44 0c0-36 30-30 40-20s24-8 34 0 4 40-8 38-20-8-30 2-36 14-36-20z" fill="${lights[i % 2]}" ${LINE}/></g>`; }).join('')
+                    + `<path d="M-10 372h790v300H-10z" fill="#5a3a4a" ${LINE}/>`,
+                front: many(33, function (i) { const row = Math.floor(i / 11); return seal(r, i % 11 * 78 - 6 + (row % 2) * 36, 442 + row * 70 + r() * 26, 0.62 + row * 0.08, r() * 36 - 18); })
+                    + seal(r, 200, 412, 0.72, 82, { whole: true }) + seal(r, 580, 418, 0.72, -80, { whole: true })
+            };
+        },
+        kaosPyramid: function (r) {
+            const [one, two] = choose(r, [['#ee4327', '#fff4dc'], ['#2f8f8a', '#ffd98a'], ['#5b2a7a', '#ffb52e']]);
+            const lean = r() > 0.5 ? 1 : -1;
+            return {
+                back: fill(two) + many(12, function (i) { return `<path d="M384-60L${i * 128 - 340} 640h64z" fill="${one}"/>`; })
+                    + `<path d="M-10 560q394-60 790 0v80H-10z" fill="#d9b679" ${LINE}/>`
+                    + many(7, function (row) {
+                        const n = row + 1;
+                        return many(n, function (i) { return seal(r, 384 + (i - (n - 1) / 2) * 98 + lean * Math.pow(6 - row, 2) * 3, 92 + row * 76, 0.78, lean * (6 - row) * 4 + r() * 14 - 7, row ? undefined : { hat: 'crown' }); });
+                    })
+                    + many(4, function (i) { return seal(r, lean > 0 ? 640 + (i % 2) * 80 : 128 - (i % 2) * 80, 100 + i * 92, 0.55, r() * 360, { whole: true }); }),
+                front: `<path d="M-10 606h790v190H-10z" fill="#c2271a" ${LINE}/>` + many(8, function (i) { return `<path d="M${i * 100 + 10} 612l18 26 18-26z" fill="#ffd84a" ${LINE}/>`; })
+            };
         }
     };
 
     // Everything not listed here suits any number.
     const ONLY = { wanted: 0, iceberg: 0, king: 1, wedding: 2, musketeers: 3, crossing: 4, club: 5 };
+    const KAOS_FROM = 4;
+    function isKaos(theme) { return theme.startsWith('kaos'); }
     function settingsFor(count) {
-        return Object.keys(THEMES).filter(function (t) { return !(t in ONLY) || ONLY[t] === count; });
+        return Object.keys(THEMES).filter(function (t) {
+            return isKaos(t) ? count >= KAOS_FROM : !(t in ONLY) || ONLY[t] === count;
+        });
     }
 
     function pictureUrl(count, caption, seed, theme) {
@@ -489,7 +609,7 @@ const SealScene = (function () {
         const perRow = scene.inRow ? shown : Math.min(shown, Math.max(3, Math.ceil(Math.sqrt(shown * 1.6))));
         const rows = Math.ceil(shown / perRow);
         const width = lonely ? 230 : shown === 1 ? 400 : Math.min(290, 860 / perRow);
-        const seals = scene.hideSeals ? '' : many(shown, function (i) {
+        const seals = scene.hideSeals || isKaos(theme) ? '' : many(shown, function (i) {
             const row = Math.floor(i / perRow);
             const inRow = Math.min(perRow, shown - row * perRow);
             const x = 384 + ((i % perRow) - (inRow - 1) / 2) * (690 / Math.max(perRow, 2)) - width / 2;
@@ -498,9 +618,10 @@ const SealScene = (function () {
             const look = { hat: scene.wear ? scene.wear[i] : hats ? choose(r, hats) || '' : undefined, sad: lonely };
             return `<g transform="translate(${x.toFixed(0)} ${y.toFixed(0)}) scale(${(width / 120).toFixed(3)}) rotate(${(r() * 12 - 6).toFixed(1)} 60 130)">${sealMarkup(Math.floor(r() * 1e6), look)}</g>`;
         });
-        const size = Math.min(92, 1010 / caption.length);
+        if (isKaos(theme)) caption = 'KAOS !';
+        const size = isKaos(theme) ? 132 : Math.min(92, 1010 / caption.length);
         const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 768" width="768" height="768">${scene.back}${seals}${scene.front}`
-            + `<text x="384" y="716" text-anchor="middle" font-family="Impact, 'Arial Black', sans-serif" font-weight="900" font-size="${size.toFixed(0)}" fill="#fff4dc" stroke="${INK}" stroke-width="14" paint-order="stroke" stroke-linejoin="round">${escapeXml(caption)}</text></svg>`;
+            + `<text x="384" y="${isKaos(theme) ? 738 : 716}" text-anchor="middle" font-family="Impact, 'Arial Black', sans-serif" font-weight="900" font-size="${size.toFixed(0)}" fill="#fff4dc" stroke="${INK}" stroke-width="14" paint-order="stroke" stroke-linejoin="round">${escapeXml(caption)}</text></svg>`;
         return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
     }
 
@@ -516,6 +637,15 @@ const SealScene = (function () {
                 for (let i = deck.length - 1; i > 0; i -= 1) {
                     const j = Math.floor(Math.random() * (i + 1));
                     [deck[i], deck[j]] = [deck[j], deck[i]];
+                }
+                // From four seals up, every other card is kaos until those run out.
+                const wild = deck.filter(isKaos), calmer = deck.filter(function (t) { return !isKaos(t); });
+                if (wild.length) {
+                    deck = [];
+                    while (wild.length || calmer.length) {
+                        if (wild.length) deck.unshift(wild.pop());
+                        if (calmer.length) deck.unshift(calmer.pop());
+                    }
                 }
                 decks.set(count, deck);
             }
