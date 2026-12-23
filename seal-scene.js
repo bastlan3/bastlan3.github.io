@@ -76,9 +76,11 @@ const SealScene = (function () {
         const spots = Array.from({ length: 5 }, function () {
             return `<ellipse cx="${(28 + r() * 64).toFixed(1)}" cy="${(92 + r() * 34).toFixed(1)}" rx="2.6" ry="4" fill="${INK}" opacity=".35"/>`;
         }).join('');
-        const mouth = laughing
-            ? `<path d="M47 74c4 5 22 5 26 0 2 18-5 24-13 24s-15-6-13-24z" fill="#5a1226" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/><path d="M52 88c4-5 12-5 16 0-2 6-14 6-16 0z" fill="#ff7a70"/>`
-            : `<path d="M60 70v7c-4 6-11 6-14 2m14-2c4 6 11 6 14 2" fill="none" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>`;
+        const open = `<path d="M47 74c4 5 22 5 26 0 2 18-5 24-13 24s-15-6-13-24z" fill="#5a1226" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/><path d="M52 88c4-5 12-5 16 0-2 6-14 6-16 0z" fill="#ff7a70"/>`;
+        const smile = `<path d="M42 76q18 21 36 0" fill="none" stroke="${INK}" stroke-width="4.5" stroke-linecap="round"/>`;
+        const frown = `<path d="M46 94q14-17 28 0" fill="none" stroke="${INK}" stroke-width="4.5" stroke-linecap="round"/>`;
+        const mouth = sad ? frown : laughing ? open : smile;
+        const tear = function (x, y, k) { return `<path transform="translate(${x} ${y}) scale(${k})" d="M0 0c-7 10-8 18 0 18s7-8 0-18z" fill="#8fd8f0" stroke="${INK}" stroke-width="2.5"/>`; };
         // In a picture the back rows stand higher, so their bodies go on further down.
         const base = look ? `<path d="M10 136h100v150H10z" fill="${coat}"/><path d="M72 136h38v150H72z" fill="${belly}" opacity=".85"/><path d="M10 136v150M110 136v150" stroke="${INK}" stroke-width="5"/>` : '';
         return base + `<path d="M10 140C12 60 26 20 60 20s48 40 50 120z" fill="${coat}"/>`
@@ -92,7 +94,8 @@ const SealScene = (function () {
             + mouth
             + `<path d="M52 58c0-6 16-6 16 0 0 5-5 9-8 9s-8-4-8-9z" fill="${INK}"/>`
             + `<path d="M42 68l-26-5m26 10l-26 3m62-8l26-5m-26 10l26 3" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>`
-            + (sad ? `<path d="M36 62c-6 9-7 16 0 16s6-7 0-16z" fill="#8fd8f0" stroke="${INK}" stroke-width="2.5"/><path d="M30 38l16-5M90 38l-16-5" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>` : '')
+            + (sad ? tear(33, 60, 1.2) + tear(87, 60, 1.2) + tear(28, 88, 0.9) + tear(93, 92, 0.9)
+                + `<path d="M27 41l19-10M93 41l-19-10" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>` : '')
             + hat(look && look.hat !== undefined ? look.hat : HATS[Math.floor(r() * HATS.length)]);
     }
 
@@ -408,13 +411,13 @@ const SealScene = (function () {
             return {
                 hideSeals: true,
                 back: fill('#8a5a4a') + many(7, function (i) { return `<path d="M-10 ${i * 112}h790" stroke="${INK}" stroke-width="6"/>`; })
-                    + `<g transform="rotate(${(r() * 8 - 4).toFixed(1)} 384 320)"><path d="M190 60h388v510H190z" fill="#ffe9bd" ${LINE}/><text x="384" y="136" text-anchor="middle" font-family="Impact, 'Arial Black', sans-serif" font-weight="900" font-size="58" fill="${INK}">DISPARU</text><path d="M228 160h312v290H228z" fill="${choose(r, ['#a5d2c6', '#ffb52e', '#d9a0b8'])}" ${LINE}/><path d="M290 447c2-140 30-230 94-230s92 90 94 230z" fill="${INK}"/><text x="384" y="432" text-anchor="middle" font-family="Impact, 'Arial Black', sans-serif" font-size="150" fill="#ffe9bd">?</text><path d="M240 484h288M270 516h228M300 546h168" stroke="${INK}" stroke-width="8" opacity=".6"/><circle cx="384" cy="76" r="11" fill="#ee4327" ${LINE}/></g>`,
+                    + `<g transform="rotate(${(r() * 8 - 4).toFixed(1)} 384 320)"><path d="M190 60h388v510H190z" fill="#ffe9bd" ${LINE}/><text x="384" y="136" text-anchor="middle" font-family="Impact, 'Arial Black', sans-serif" font-weight="900" font-size="58" fill="${INK}">DISPARU</text><path d="M228 160h312v290H228z" fill="${choose(r, ['#a5d2c6', '#ffb52e', '#d9a0b8'])}" ${LINE}/><svg x="228" y="163" width="312" height="284" viewBox="-6 8 132 120">${sealMarkup(Math.floor(r() * 1e6), { hat: '', sad: true })}</svg><path d="M240 484h288M270 516h228M300 546h168" stroke="${INK}" stroke-width="8" opacity=".6"/><circle cx="384" cy="76" r="11" fill="#ee4327" ${LINE}/></g>`,
                 front: ''
             };
         },
-        iceberg: function (r) {   // zéro: a sign and nobody
+        iceberg: function (r) {   // zéro: one tear-stained visitor
             return {
-                hideSeals: true,
+                hats: [''],
                 back: fill(choose(r, ['#8fc7d6', '#ffc9a3', '#3a2f6b'])) + `<circle cx="150" cy="140" r="58" fill="#fff4dc"/><path d="M110 620l70-170 90-40 60-130 90 60 70-40 70 160 110 160z" fill="#fff" ${LINE}/><path d="M330 280l30 130-60 90 40 120M420 340l-10 110 60 170" fill="none" stroke="#8fc7d6" stroke-width="9"/>`
                     + `<path d="M590 610V430" stroke="${INK}" stroke-width="16"/><g transform="rotate(-5 590 410)"><path d="M480 360h220v88H480z" fill="#e8a75a" ${LINE}/><text x="590" y="419" text-anchor="middle" font-family="Impact, 'Arial Black', sans-serif" font-size="42" textLength="184" lengthAdjust="spacingAndGlyphs" fill="${INK}">PERSONNE</text></g>`,
                 front: `<path d="${WAVES}" fill="#1d5a66" ${LINE}/>`
@@ -481,7 +484,7 @@ const SealScene = (function () {
     function pictureUrl(count, caption, seed, theme) {
         const r = random(seed);
         const scene = THEMES[theme](r);
-        const lonely = count === 0;                       // zéro phoque: one of them minds
+        const lonely = count === 0;                       // zéro phoque: the only one who ever cries
         const shown = lonely ? 1 : Math.min(count, 25);
         const perRow = scene.inRow ? shown : Math.min(shown, Math.max(3, Math.ceil(Math.sqrt(shown * 1.6))));
         const rows = Math.ceil(shown / perRow);
@@ -491,7 +494,8 @@ const SealScene = (function () {
             const inRow = Math.min(perRow, shown - row * perRow);
             const x = 384 + ((i % perRow) - (inRow - 1) / 2) * (690 / Math.max(perRow, 2)) - width / 2;
             const y = 612 - width * 1.08 - (rows - 1 - row) * width * 0.55 + r() * 18;
-            const look = { hat: scene.wear ? scene.wear[i] : scene.hats ? choose(r, scene.hats) : undefined, sad: lonely };
+            const hats = scene.hats && scene.hats.filter(function (h) { return !lonely || !['shades', 'snorkel'].includes(h); });
+            const look = { hat: scene.wear ? scene.wear[i] : hats ? choose(r, hats) || '' : undefined, sad: lonely };
             return `<g transform="translate(${x.toFixed(0)} ${y.toFixed(0)}) scale(${(width / 120).toFixed(3)}) rotate(${(r() * 12 - 6).toFixed(1)} 60 130)">${sealMarkup(Math.floor(r() * 1e6), look)}</g>`;
         });
         const size = Math.min(92, 1010 / caption.length);
