@@ -2,62 +2,161 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
     <title>Seal Day</title>
-    <meta name="description" content="How many phoques are we giving today? Pick a number of seals — everyone sees the same one.">
+    <meta name="description" content="How many phoques today? Count your seals, keep the log, watch the kaos.">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦭</text></svg>">
+    <link rel="preload" href="fonts/lilita-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="styles_seal.css">
 </head>
-<body>
-    <main class="container">
-        <header class="page-head">
-            <h1>Seal Day</h1>
-            <p class="tagline">How many phoques are we giving today?</p>
-            <span id="syncBadge" class="badge" title="Checking the shared seal count…">local only</span>
-        </header>
+<body data-sky="day">
+    <header class="topbar">
+        <a class="brand" href="#today">Seal Day</a>
+        <nav aria-label="Sections">
+            <a href="#log">Log</a>
+            <a href="#stats">Stats</a>
+            <a href="#me" id="meLink">Me</a>
+        </nav>
+        <button type="button" id="soundBtn" class="sound" aria-pressed="false">Sound off</button>
+    </header>
 
-        <section class="selector" aria-label="Number of seals">
-            <div class="preset-row" id="presetRow">
-                <button type="button" class="preset" data-count="0" aria-pressed="false">0</button>
-                <button type="button" class="preset" data-count="1" aria-pressed="false">1</button>
-                <button type="button" class="preset" data-count="2" aria-pressed="false">2</button>
-                <button type="button" class="preset" data-count="3" aria-pressed="false">3</button>
+    <main>
+        <div class="scene" id="scene">
+        <section id="today" class="today" aria-labelledby="todayTitle">
+            <div class="poster" id="poster">
+                <img id="sealImage" src="images/cry.jpeg" alt="Zéro phoque." width="640" height="640">
             </div>
-            <!-- novalidate: out-of-range numbers get clamped in JS rather than
-                 silently refused by the browser's own form validation -->
-            <form class="custom-row" id="customForm" novalidate>
-                <label for="customCount">or name your own number</label>
-                <div class="custom-input">
-                    <input type="number" id="customCount" min="0" max="99" step="1" inputmode="numeric" value="1">
-                    <button type="submit" class="button button-ghost">Set</button>
+
+            <div class="counter">
+                <h1 id="todayTitle">Seals today</h1>
+                <p class="count" id="count">0</p>
+                <p class="caption" id="caption" aria-live="polite">Zéro phoque. Not a single one given.</p>
+
+                <div class="adders">
+                    <button type="button" class="btn btn-big" data-add="1">+1 seal</button>
+                    <button type="button" class="btn btn-side" data-add="2" aria-label="Add 2 seals">+2</button>
+                    <button type="button" class="btn btn-side" data-add="3" aria-label="Add 3 seals">+3</button>
                 </div>
-            </form>
+                <label class="note-label" for="note">Note for the next one <span>(optional)</span></label>
+                <input type="text" id="note" maxlength="140" autocomplete="off" placeholder="Seen at the harbour">
+
+                <div class="quiet">
+                    <button type="button" class="link" id="undoBtn" disabled>Undo last</button>
+                    <button type="button" class="link" id="pictureBtn">New picture</button>
+                    <button type="button" class="link" id="restoreBtn" hidden>Back to the original</button>
+                    <button type="button" class="link" id="motionBtn">Pause animations</button>
+                </div>
+            </div>
         </section>
 
-        <figure class="stage">
-            <div class="stage-frame">
-                <img id="sealImage" src="images/oneseal.jpeg" alt="Un phoque.">
-                <div id="stageSpinner" class="stage-spinner hidden">
-                    <div class="spinner"></div>
-                    <p id="spinnerLabel">Loading…</p>
-                </div>
-            </div>
-            <figcaption>
-                <span id="caption">Un phoque.</span>
-                <span id="seedNote" class="seed-note"></span>
-            </figcaption>
-        </figure>
-
-        <div class="buttons">
-            <button type="button" id="generateBtn" class="button">Generate a new one</button>
-            <button type="button" id="restoreBtn" class="button button-ghost hidden">Back to the original</button>
+        <div class="sea" id="sea" aria-hidden="true">
+            <div class="wave wave-back"></div>
+            <div class="wave wave-mid"></div>
+            <div class="wave wave-front"></div>
+        </div>
         </div>
 
-        <p id="statusLine" class="status hidden" role="status"></p>
+        <div class="deep">
+            <p class="saved" id="savedLine"></p>
+
+            <section id="log" class="panel" aria-labelledby="logTitle">
+                <h2 id="logTitle">Seal log</h2>
+                <div id="logList"></div>
+                <button type="button" class="btn btn-plain" id="moreBtn" hidden>Show older days</button>
+                <details class="past">
+                    <summary>Add seals to a past day</summary>
+                    <form id="pastForm" class="row-form">
+                        <label>Day <input type="date" id="pastDay" min="2000-01-01" required></label>
+                        <label>Seals <input type="number" id="pastAmount" min="1" max="99" value="1" required inputmode="numeric"></label>
+                        <label class="grow">Note <input type="text" id="pastNote" maxlength="140" autocomplete="off"></label>
+                        <button type="submit" class="btn">Add to that day</button>
+                    </form>
+                </details>
+            </section>
+
+            <section id="stats" class="panel" aria-labelledby="statsTitle">
+                <h2 id="statsTitle">Statistics</h2>
+                <dl class="tiles" id="tiles"></dl>
+
+                <h3>Seals per day, last 30 days</h3>
+                <div class="chart" id="bars"></div>
+
+                <h3>The past year</h3>
+                <div class="year-scroll" id="yearScroll" tabindex="0" role="region" aria-label="Calendar of the past year">
+                    <div class="year" id="year"></div>
+                </div>
+                <p class="legend" aria-hidden="true">None
+                    <i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i>
+                    4 or more</p>
+
+                <details>
+                    <summary>See the numbers as a table</summary>
+                    <div class="table-scroll" tabindex="0" role="region" aria-label="Seals per day">
+                        <table><thead><tr><th scope="col">Day</th><th scope="col">Seals</th></tr></thead><tbody id="dayTable"></tbody></table>
+                    </div>
+                </details>
+
+                <h3>Medals</h3>
+                <ul class="medals" id="medals"></ul>
+            </section>
+
+            <section id="me" class="panel" aria-labelledby="meTitle">
+                <h2 id="meTitle">Whose seals are these?</h2>
+                <div id="anonymous">
+                    <p>Pick a nickname to keep your history safe online. No email, no password. Only you can see your log.</p>
+                    <form id="claimForm" class="row-form">
+                        <label class="grow">Nickname <input type="text" id="nickname" maxlength="24" required autocomplete="nickname"></label>
+                        <button type="submit" class="btn">Claim nickname</button>
+                        <label class="check" id="keepRow" hidden><input type="checkbox" id="keepLocal" checked> <span id="keepText"></span></label>
+                    </form>
+                    <p class="hint">Already have one? Open your device link from the browser where you claimed it.</p>
+                </div>
+                <div id="known" hidden>
+                    <p>This log belongs to <strong id="whoName"></strong>.</p>
+                    <h3>Use it on another device</h3>
+                    <p>Open this link on your phone or another computer. Keep a copy somewhere safe: it is the only way back in if this browser is cleared. Anyone who has it can see and change your log.</p>
+                    <div class="actions">
+                        <button type="button" class="btn" id="copyLinkBtn">Copy device link</button>
+                    </div>
+                    <input type="text" id="linkField" class="link-field" readonly hidden aria-label="Device link">
+                </div>
+                <p class="status" id="meStatus" role="status" hidden></p>
+                <div class="actions foot">
+                    <button type="button" class="btn btn-plain" id="exportBtn">Download as CSV</button>
+                    <button type="button" class="btn btn-plain danger" id="deleteBtn">Delete everything</button>
+                </div>
+            </section>
+        </div>
     </main>
 
-    <!-- Firebase SDK: the shared seal count lives in the Realtime Database -->
-    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <div class="tip" id="tip" hidden></div>
+    <div class="toast" id="toast" role="status" hidden></div>
+
+    <dialog id="deleteDialog" aria-labelledby="deleteTitle">
+        <h2 id="deleteTitle">Delete every seal?</h2>
+        <p id="deleteText"></p>
+        <p class="status" id="deleteStatus" role="status" hidden></p>
+        <div class="actions">
+            <button type="button" class="btn btn-plain" data-close>Keep them</button>
+            <button type="button" class="btn danger-fill" id="deleteConfirm">Delete everything</button>
+        </div>
+    </dialog>
+
+    <dialog id="adoptDialog" aria-labelledby="adoptTitle">
+        <h2 id="adoptTitle"></h2>
+        <p id="adoptText"></p>
+        <label class="check" id="adoptKeepRow" hidden><input type="checkbox" id="adoptKeep" checked> <span id="adoptKeepText"></span></label>
+        <div class="actions">
+            <button type="button" class="btn btn-plain" data-close>Not now</button>
+            <button type="button" class="btn" id="adoptConfirm">Open it here</button>
+        </div>
+    </dialog>
+
+    <script src="seal-stats.js"></script>
+    <script src="seal-store.js"></script>
+    <script src="seal-scene.js"></script>
+    <script src="seal-ambient.js"></script>
     <script src="seal-app.js"></script>
 </body>
 </html>

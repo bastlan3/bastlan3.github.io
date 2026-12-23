@@ -1,38 +1,9 @@
 'use strict';
 
-/* ---------------------------------------------------------------------------
- * Seal Day
- *
- * One page, one global number of phoques. Pick a count and the matching
- * picture shows up straight away; "Generate a new one" then asks an image
- * generator for a fresh take on it.
- *
- * The count and the generator seed live in a single Firebase Realtime Database
- * node, so everybody looking at the page sees the same phoques at the same
- * time. If the database is unreachable the page keeps working on its own and
- * remembers your choice in localStorage instead.
- * ------------------------------------------------------------------------- */
+/* Seal Day: the page itself. The log lives in seal-store.js, the sums in
+ * seal-stats.js and the drawings in seal-scene.js. */
 
-// A Firebase web config is public by design — it is an address, not a secret.
-// What protects the data is database.rules.json, deployed on the project.
-const firebaseConfig = {
-    apiKey: "AIzaSyCeevx3F38lmkPUBU-tqcNG44O3jbvkoGo",
-    authDomain: "sealday-37c48.firebaseapp.com",
-    databaseURL: "https://sealday-37c48-default-rtdb.firebaseio.com",
-    projectId: "sealday-37c48",
-    storageBucket: "sealday-37c48.firebasestorage.app",
-    messagingSenderId: "662454805975",
-    appId: "1:662454805975:web:65b7f55d1364f9e7f09792",
-    measurementId: "G-4506BQFMW8"
-};
-
-const STATE_PATH = 'sealday/state';
-const LOCAL_KEY = 'sealday:state';
-const MAX_COUNT = 99;
-const IMAGE_TIMEOUT_MS = 60000;
-const WRITE_DEBOUNCE_MS = 400;
-
-const DEFAULT_STATE = { count: 1, seed: null, mode: 'local' };
+const LOG_PAGE = 10;
 
 /* --- seal lore ----------------------------------------------------------- */
 
@@ -40,12 +11,15 @@ const FRENCH_NUMBERS = [
     'zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six',
     'sept', 'huit', 'neuf', 'dix', 'onze', 'douze'
 ];
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 function phoques(count) {
     const number = FRENCH_NUMBERS[count] || String(count);
     // zéro takes the singular in French, same as un.
     return count <= 1 ? `${number} phoque` : `${number} phoques`;
 }
+
+function seals(count) { return count === 1 ? '1 seal' : `${count.toLocaleString('en')} seals`; }
 
 // The five pictures that ship with the site. Anything above three is kaos.
 function localImageFor(count) {
@@ -56,337 +30,495 @@ function localImageFor(count) {
     return 'images/kaos.jpeg';
 }
 
+function capitalise(text) { return text.charAt(0).toUpperCase() + text.slice(1); }
+
 function captionFor(count) {
-    const head = phoques(count);
-    if (count <= 0) return `${capitalise(head)}. Not a single one given.`;
-    if (count >= 4) return `${capitalise(head)}. C'est le kaos.`;
-    return `${capitalise(head)}.`;
+    const head = capitalise(phoques(count));
+    if (count <= 0) return `${head}. Not a single one given.`;
+    if (count >= 4) return `${head}. C'est le kaos.`;
+    return `${head}.`;
 }
 
-function capitalise(text) {
-    return text.charAt(0).toUpperCase() + text.slice(1);
+function longDay(day) {
+    const [y, m, d] = day.split('-').map(Number);
+    const options = { weekday: 'long', day: 'numeric', month: 'long' };
+    if (y !== new Date().getFullYear()) options.year = 'numeric';
+    return new Date(y, m - 1, d).toLocaleDateString('en-GB', options);
+}
+function shortDay(day) {
+    const [y, m, d] = day.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
-// What we ask the generator for. Kept close to the mood of the originals:
-// bold poster illustrations with the French word printed on them.
-function promptFor(count) {
-    const style = 'bold retro poster illustration, thick black outlines, flat vibrant colours,'
-        + ' high contrast, centered composition';
-    const caption = phoques(count).toUpperCase();
-
-    if (count <= 0) {
-        return `a single lonely seal alone in a calm sea at sunset, one tear rolling down its cheek,`
-            + ` melancholic, cinematic lighting, the words "${caption}" written underneath`;
-    }
-    if (count === 1) {
-        return `one proud seal facing the viewer on a bright orange background, sunburst rays behind it,`
-            + ` the words "${caption}" written underneath, ${style}`;
-    }
-    if (count <= 3) {
-        return `${count} cheerful seals side by side at a party, party hats, confetti and bunting,`
-            + ` holding a banner reading "${caption}", ${style}`;
-    }
-    if (count <= 12) {
-        return `${count} seals piled on top of each other in joyful chaos, barking and laughing,`
-            + ` the word "KAOS" in huge letters across the middle, ${style}`;
-    }
-    return `an enormous colony of ${count} seals, seals stretching to the horizon, absolute chaos,`
-        + ` the word "KAOS" in huge letters across the middle, ${style}`;
-}
-
-/* --- the image generator -------------------------------------------------
- * The only provider-specific code in the file. Pollinations needs no API key,
- * which is what makes this work from a plain static page: the same prompt and
- * seed always give back the same picture, so sharing the seed is enough for
- * everyone to see the same seals. Swap this one function to change generator.
- * ----------------------------------------------------------------------- */
-function imageUrlFor(prompt, seed) {
-    const params = new URLSearchParams({
-        width: '768',
-        height: '768',
-        seed: String(seed),
-        nologo: 'true'
-    });
-    return `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?${params}`;
-}
-
-function randomSeed() {
-    return Math.floor(Math.random() * 1000000000);
-}
-
-/* --- state --------------------------------------------------------------- */
-
-function clampCount(value) {
-    const count = Math.floor(Number(value));
-    if (!Number.isFinite(count)) return DEFAULT_STATE.count;
-    return Math.min(MAX_COUNT, Math.max(0, count));
-}
-
-// Anything that reaches us from the database or from localStorage gets pushed
-// through here before it is allowed anywhere near the rest of the page.
-function sanitise(raw) {
-    if (!raw || typeof raw !== 'object') return { ...DEFAULT_STATE };
-    const mode = raw.mode === 'generated' ? 'generated' : 'local';
-    const seed = Number.isFinite(Number(raw.seed)) && raw.seed !== null
-        ? Math.floor(Number(raw.seed))
-        : null;
-    return {
-        count: clampCount(raw.count),
-        seed: mode === 'generated' ? seed : null,
-        mode: mode === 'generated' && seed === null ? 'local' : mode
-    };
-}
-
-function imageForState(state) {
-    if (state.mode === 'generated' && state.seed !== null) {
-        return imageUrlFor(promptFor(state.count), state.seed);
-    }
-    return localImageFor(state.count);
-}
-
-function readLocalState() {
-    try {
-        return sanitise(JSON.parse(localStorage.getItem(LOCAL_KEY)));
-    } catch (error) {
-        return { ...DEFAULT_STATE };
-    }
-}
-
-function writeLocalState(state) {
-    try {
-        localStorage.setItem(LOCAL_KEY, JSON.stringify(state));
-    } catch (error) {
-        /* private browsing, full quota — not worth bothering anyone about */
-    }
-}
+const ERRORS = {
+    offline: 'The seal database did not answer. Try again in a moment.',
+    nickname_taken: 'That nickname is taken. Try another, or open your device link if it is yours.',
+    bad_nickname: 'Use 1 to 24 characters for the nickname.',
+    too_many: 'Too many requests right now. Try again in an hour.',
+    unknown_key: 'That device link does not open any history. It may have been deleted.'
+};
+function explain(error) { return ERRORS[error.message] || ERRORS.offline; }
 
 /* --- the page ------------------------------------------------------------ */
 
 document.addEventListener('DOMContentLoaded', function () {
-    const presetRow = document.getElementById('presetRow');
-    const presets = Array.from(presetRow.querySelectorAll('.preset'));
-    const customForm = document.getElementById('customForm');
-    const customInput = document.getElementById('customCount');
-    const sealImage = document.getElementById('sealImage');
-    const stageSpinner = document.getElementById('stageSpinner');
-    const spinnerLabel = document.getElementById('spinnerLabel');
-    const captionEl = document.getElementById('caption');
-    const seedNote = document.getElementById('seedNote');
-    const generateBtn = document.getElementById('generateBtn');
-    const restoreBtn = document.getElementById('restoreBtn');
-    const statusLine = document.getElementById('statusLine');
-    const syncBadge = document.getElementById('syncBadge');
+    const $ = function (id) { return document.getElementById(id); };
+    let sealImage = $('sealImage');
+    let blockedStorage = null;
+    try { blockedStorage = window.localStorage; } catch (error) { /* cookies refused */ }
+    const storage = blockedStorage || { getItem: function () { return null; }, setItem: function () {} };
+    const store = createSealStore({ storage: storage, fetch: window.fetch.bind(window) });
 
-    let state = { ...DEFAULT_STATE };
-    let shownUrl = null;      // what is actually on screen right now
-    let request = 0;          // cancels an in-flight load when a newer one starts
-    let db = null;            // set once the database is talking to us
-    let stateRef = null;
-    let writeTimer = null;
+    let today = SealStats.localDay(new Date());
+    let previousCount = null;
+    let earned = null;           // medals seen so far, to announce only new ones
+    let logDays = LOG_PAGE;
+    let request = 0;             // cancels an image load when a newer one starts
+    let soundOn = false;
+    let toastTimer = null;
 
-    /* --- image loading --- */
-
-    function setSpinner(visible, label) {
-        if (label) spinnerLabel.textContent = label;
-        stageSpinner.classList.toggle('hidden', !visible);
-        generateBtn.disabled = visible;
+    function make(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    }
+    function say(id, message) {
+        $(id).textContent = message || '';
+        $(id).hidden = !message;
+    }
+    function toast(message) {
+        say('toast', message);
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { say('toast', ''); }, 4500);
     }
 
-    function setStatus(message) {
-        statusLine.textContent = message || '';
-        statusLine.classList.toggle('hidden', !message);
-    }
+    /* --- the picture --- */
 
-    // Preloads off-screen and only swaps the visible image once it has decoded,
-    // so the current picture stays up behind the spinner instead of blanking.
-    function displayImage(url, altText, options) {
+    // Loads off-screen first, so the current picture stays up until the next
+    // one is ready. A newer request overtakes an older one still loading.
+    function displayImage(url, alt) {
         const token = ++request;
-        const settings = options || {};
-        setSpinner(true, settings.label || 'Loading…');
-
-        const probe = new Image();
-        let settled = false;
-
-        const timer = setTimeout(function () {
-            if (settled) return;
-            settled = true;
-            probe.src = '';
-            handleFailure();
-        }, IMAGE_TIMEOUT_MS);
-
-        function handleFailure() {
-            clearTimeout(timer);
+        const next = new Image();
+        next.id = 'sealImage';
+        next.alt = alt;
+        next.width = next.height = 640;
+        next.onload = next.onerror = function () {
             if (token !== request) return;
-            setSpinner(false);
-            if (settings.onError) settings.onError();
-        }
-
-        probe.onload = function () {
-            if (settled) return;
-            settled = true;
-            clearTimeout(timer);
-            if (token !== request) return;
-            swapIn(url, altText, token, settings);
+            sealImage.replaceWith(next);
+            sealImage = next;
         };
-
-        probe.onerror = function () {
-            if (settled) return;
-            settled = true;
-            handleFailure();
-        };
-
-        probe.src = url;
+        next.src = url;
     }
 
-    // Puts the preloaded picture on screen. The spinner comes down on the
-    // visible image's own load event rather than on the preload's, so a
-    // response the browser refuses to cache still shows a spinner while it is
-    // fetched a second time instead of an empty frame.
-    function swapIn(url, altText, token, settings) {
-        function done() {
-            sealImage.onload = null;
-            sealImage.onerror = null;
-            if (token !== request) return;
-            shownUrl = url;
-            setSpinner(false);
-            if (settings.onLoad) settings.onLoad();
-        }
+    function showOriginal(count) {
+        $('restoreBtn').hidden = true;
+        displayImage(localImageFor(count), captionFor(count));
+    }
 
-        sealImage.onload = done;
-        sealImage.onerror = done;   // the preload already proved the URL works
-        sealImage.alt = altText;
-        sealImage.src = url;
-        if (sealImage.complete) done();
+    const nextTheme = SealScene.dealer();
+    function drawPicture() {
+        const count = previousCount;
+        const title = phoques(count).toUpperCase();
+        const seed = Math.floor(Math.random() * 1000000000);
+        displayImage(SealScene.pictureUrl(count, title, seed, nextTheme()), `New picture for ${phoques(count)}`);
+        $('restoreBtn').hidden = false;
     }
 
     /* --- rendering --- */
 
     function render() {
-        presets.forEach(function (button) {
-            button.classList.toggle('selected', Number(button.dataset.count) === state.count);
-            button.setAttribute('aria-pressed', String(Number(button.dataset.count) === state.count));
-        });
-        if (document.activeElement !== customInput) {
-            customInput.value = String(state.count);
+        const state = store.read();
+        const summary = SealStats.summarise(state.events, today);
+        const count = summary.today;
+
+        if (count !== previousCount) {
+            const before = previousCount;
+            previousCount = count;
+            $('count').textContent = count.toLocaleString('en');
+            $('caption').textContent = captionFor(count);
+            showOriginal(count);
+            SealScene.setSeals($('sea'), count);
+            document.body.classList.toggle('kaos', count >= 4);
+            if (before !== null && before < 4 && count >= 4) {
+                SealScene.shake($('poster'));
+                SealScene.confetti();
+            }
         }
+        $('undoBtn').disabled = !lastToday(state);
+        renderLog(state);
+        renderStats(state, summary);
+        renderMe(state);
+    }
 
-        const caption = captionFor(state.count);
-        captionEl.textContent = caption;
-        restoreBtn.classList.toggle('hidden', state.mode !== 'generated');
-        seedNote.textContent = state.mode === 'generated' ? `freshly generated · seed ${state.seed}` : '';
+    function lastToday(state) {
+        return state.events.filter(function (e) { return e.day === today && !e.undone_at; })
+            .sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; })[0];
+    }
 
-        const url = imageForState(state);
-        if (url === shownUrl) return;
+    function renderLog(state) {
+        const byDay = new Map();
+        state.events.forEach(function (e) {
+            if (!byDay.has(e.day)) byDay.set(e.day, []);
+            byDay.get(e.day).push(e);
+        });
+        const days = Array.from(byDay.keys()).sort().reverse();
+        const list = $('logList');
+        const focused = document.activeElement && document.activeElement.dataset.undo;
+        list.replaceChildren();
+        if (!days.length) list.append(make('p', 'empty', 'No seals yet. The sea is waiting.'));
 
-        if (state.mode === 'generated') {
-            displayImage(url, `Generated image of ${phoques(state.count)}`, {
-                label: 'Summoning phoques…',
-                onLoad: function () { setStatus(''); },
-                onError: function () {
-                    setStatus('The generator did not answer — showing the original picture instead.');
-                    const fallback = localImageFor(state.count);
-                    displayImage(fallback, caption, { label: 'Loading…' });
-                }
-            });
-        } else {
-            displayImage(url, caption, {
-                label: 'Loading…',
-                onLoad: function () { setStatus(''); }
-            });
+        days.slice(0, logDays).forEach(function (day) {
+            const entries = byDay.get(day).sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });
+            const total = SealStats.dailyTotals(entries).get(day) || 0;
+            const group = make('div', 'log-day');
+            const head = make('h3', '', day === today ? 'Today' : longDay(day));
+            head.append(make('span', 'log-total', seals(total)));
+            const rows = make('ul');
+            entries.forEach(function (e) { rows.append(logRow(e)); });
+            group.append(head, rows);
+            list.append(group);
+        });
+        $('moreBtn').hidden = days.length <= logDays;
+        if (focused) {
+            const again = list.querySelector(`[data-undo="${focused}"]`);
+            if (again) again.focus();
         }
     }
 
-    /* --- writing --- */
+    function logRow(e) {
+        const row = make('li', e.undone_at ? 'undone' : '');
+        const time = e.seen_at
+            ? new Date(e.seen_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+            : 'No time';
+        const when = make('span', 'log-time', time);
+        if (!e.seen_at) when.title = 'Filled in afterwards';
+        row.append(when, make('span', 'log-amount', `+${e.amount}`), make('span', 'log-note', e.note));
+        if (e.refused) row.append(make('span', 'log-flag', 'Not saved online'));
+        if (e.undone_at) {
+            row.append(make('span', 'log-flag', 'Undone'));
+        } else {
+            const button = make('button', 'link', 'Undo');
+            button.type = 'button';
+            button.dataset.undo = e.id;
+            button.setAttribute('aria-label', `Undo ${seals(e.amount)}, ${e.seen_at ? time : longDay(e.day)}`);
+            row.append(button);
+        }
+        return row;
+    }
 
-    function publish(patch) {
-        state = sanitise({ ...state, ...patch });
-        render();
+    function level(count) { return String(Math.min(4, count)); }
 
-        if (writeTimer) clearTimeout(writeTimer);
-        const snapshot = { ...state };
+    function renderStats(state, s) {
+        const hour = s.favouriteHour;
+        const tiles = [
+            ['Seals in total', s.total.toLocaleString('en')],
+            ['Average per day', s.average.toFixed(1)],
+            ['Record day', s.record ? s.record.count.toLocaleString('en') : 'None yet', s.record ? shortDay(s.record.day) : ''],
+            ['Current streak', s.currentStreak === 1 ? '1 day' : `${s.currentStreak} days`, `Longest: ${s.longestStreak}`],
+            ['Seal-free days', s.sealFreeDays.toLocaleString('en'), s.trackedDays ? `out of ${s.trackedDays}` : ''],
+            ['Prime seal time', s.favouriteWeekday === null ? 'None yet' : WEEKDAYS[s.favouriteWeekday],
+                hour === null ? '' : `around ${String(hour).padStart(2, '0')}:00`]
+        ];
+        $('tiles').replaceChildren.apply($('tiles'), tiles.map(function (t) {
+            const tile = make('div', 'tile');
+            tile.append(make('dt', '', t[0]), make('dd', '', t[1]));
+            if (t[2]) tile.append(make('dd', 'tile-extra', t[2]));
+            return tile;
+        }));
 
-        writeTimer = setTimeout(function () {
-            writeTimer = null;
-            writeLocalState(snapshot);
-            if (!stateRef) return;
+        const month = SealStats.lastDays(state.events, today, 30);
+        const max = Math.max.apply(null, month.map(function (d) { return d.count; }));
+        const scale = Math.max(4, max);
+        const plot = make('div', 'plot');
+        plot.setAttribute('role', 'img');
+        plot.setAttribute('aria-label', `Last 30 days: ${seals(month.reduce(function (n, d) { return n + d.count; }, 0))}, at most ${max} in a day.`);
+        const peak = max > 0 ? month.map(function (d) { return d.count; }).lastIndexOf(max) : -1;
+        month.forEach(function (d, i) {
+            const slot = make('div', 'slot');
+            slot.dataset.tip = `${longDay(d.day)}: ${seals(d.count)}`;
+            const bar = make('div', 'bar');
+            bar.style.height = `${(d.count / scale) * 100}%`;
+            if (i === peak) bar.append(make('span', 'peak', d.count.toLocaleString('en')));
+            slot.append(bar);
+            plot.append(slot);
+        });
+        const axis = make('div', 'axis');
+        [0, 10, 20, 29].forEach(function (i) {
+            axis.append(make('span', '', i === 29 ? 'Today' : shortDay(month[i].day)));
+        });
+        $('bars').replaceChildren(plot, axis);
 
-            stateRef.set({
-                count: snapshot.count,
-                seed: snapshot.seed,
-                mode: snapshot.mode,
-                updatedAt: firebase.database.ServerValue.TIMESTAMP
-            }).catch(function (error) {
-                console.error('Could not save the shared state:', error);
-                setStatus('Could not share that with everyone else — it is only on this device.');
-            });
-        }, WRITE_DEBOUNCE_MS);
+        renderYear(state);
+
+        const totals = SealStats.dailyTotals(state.events);
+        const rows = Array.from(totals.keys()).sort().reverse().map(function (day) {
+            const row = make('tr');
+            row.append(make('td', '', day), make('td', '', totals.get(day).toLocaleString('en')));
+            return row;
+        });
+        $('dayTable').replaceChildren.apply($('dayTable'), rows);
+
+        const medals = SealStats.badges(s);
+        $('medals').replaceChildren.apply($('medals'), medals.map(function (b) {
+            const item = make('li', b.earned ? 'earned' : '');
+            item.append(make('strong', '', b.name), make('span', '', b.how), make('em', '', b.earned ? 'Earned' : 'Not yet'));
+            return item;
+        }));
+        const now = new Set(medals.filter(function (b) { return b.earned; }).map(function (b) { return b.id; }));
+        if (earned) {
+            const fresh = medals.filter(function (b) { return b.earned && !earned.has(b.id); });
+            if (fresh.length) toast(`New medal: ${fresh.map(function (b) { return b.name; }).join(', ')}`);
+        }
+        earned = now;
+    }
+
+    // Weeks run Monday to Sunday, one column each, ending with this week.
+    function renderYear(state) {
+        const year = $('year');
+        const sinceMonday = (SealStats.weekday(today) + 6) % 7;
+        const days = SealStats.lastDays(state.events, today, 52 * 7 + sinceMonday + 1);
+        const nodes = [];
+        days.forEach(function (d, i) {
+            if (i % 7 === 0) {
+                const starts = days.slice(i, i + 7).find(function (x) { return x.day.endsWith('-01'); });
+                const label = make('span', 'month', starts ? shortDay(starts.day).split(' ')[1] : '');
+                label.style.gridColumn = String(i / 7 + 1);
+                nodes.push(label);
+            }
+            const cell = make('i');
+            cell.dataset.level = level(d.count);
+            cell.dataset.tip = `${longDay(d.day)}: ${seals(d.count)}`;
+            cell.style.gridColumn = String(Math.floor(i / 7) + 1);
+            cell.style.gridRow = String((i % 7) + 2);
+            nodes.push(cell);
+        });
+        const first = !year.childElementCount;
+        year.setAttribute('role', 'img');
+        year.setAttribute('aria-label', 'One square per day, darker with more seals. The table below has the same numbers.');
+        year.replaceChildren.apply(year, nodes);
+        if (first) $('yearScroll').scrollLeft = $('yearScroll').scrollWidth;
+    }
+
+    const SAVED = {
+        syncing: 'Saving…',
+        saved: 'Saved online.',
+        offline: 'Offline. Your seals are safe on this device and will be sent later.',
+        busy: 'Daily limit reached. New seals stay on this device and will be sent later.',
+        gone: 'This log was deleted from another device. This browser still has its copy.'
+    };
+    function renderMe(state) {
+        const known = !!state.key;
+        const status = store.status();
+        $('anonymous').hidden = known;
+        $('known').hidden = !known;
+        $('whoName').textContent = state.nickname || '';
+        $('meLink').textContent = state.nickname || 'Me';
+        $('savedLine').textContent = known
+            ? `${state.nickname}'s log. ${SAVED[status] || ''}`
+            : SAVED[status] || 'Your log is only on this device. Pick a nickname below to keep it safe.';
+        $('keepRow').hidden = !state.events.length;
+        $('keepText').textContent = 'Bring along the seals already logged on this device (otherwise they are removed)';
+        $('deleteBtn').disabled = !known && !state.events.length;
+        $('exportBtn').disabled = !state.events.length;
     }
 
     /* --- events --- */
 
-    presets.forEach(function (button) {
-        button.addEventListener('click', function () {
-            publish({ count: clampCount(button.dataset.count), mode: 'local', seed: null });
-        });
+    function addNow(amount) {
+        checkDay();
+        const input = $('note');
+        store.add(amount, today, input.value, new Date().toISOString());
+        input.value = '';
+        if (soundOn) SealScene.bark();
+    }
+    document.querySelectorAll('[data-add]').forEach(function (button) {
+        button.addEventListener('click', function () { addNow(Number(button.dataset.add)); });
+    });
+    $('note').addEventListener('keydown', function (event) {
+        if (event.key === 'Enter' && !event.isComposing) addNow(1);
+    });
+    $('undoBtn').addEventListener('click', function () {
+        const last = lastToday(store.read());
+        if (last) store.undo(last.id);
+    });
+    $('logList').addEventListener('click', function (event) {
+        const id = event.target.dataset.undo;
+        if (id) store.undo(id);
+    });
+    $('moreBtn').addEventListener('click', function () { logDays += LOG_PAGE * 3; renderLog(store.read()); });
+    $('pictureBtn').addEventListener('click', drawPicture);
+    $('restoreBtn').addEventListener('click', function () { showOriginal(previousCount); });
+    $('soundBtn').addEventListener('click', function () {
+        soundOn = !soundOn;
+        this.setAttribute('aria-pressed', String(soundOn));
+        this.textContent = soundOn ? 'Sound on' : 'Sound off';
+        if (soundOn) SealScene.bark();
     });
 
-    customForm.addEventListener('submit', function (event) {
+    $('pastForm').addEventListener('submit', function (event) {
         event.preventDefault();
-        const count = clampCount(customInput.value);
-        customInput.value = String(count);
-        customInput.blur();
-        publish({ count: count, mode: 'local', seed: null });
+        const day = $('pastDay').value;
+        const amount = Number($('pastAmount').value);
+        store.add(amount, day, $('pastNote').value, null);
+        toast(`${seals(amount)} added to ${day === today ? 'today' : longDay(day)}`);
+        $('pastNote').value = '';
     });
 
-    generateBtn.addEventListener('click', function () {
-        publish({ mode: 'generated', seed: randomSeed() });
+    $('claimForm').addEventListener('submit', async function (event) {
+        event.preventDefault();
+        const button = this.querySelector('button');
+        button.disabled = true;
+        say('meStatus', '');
+        try {
+            await store.claim($('nickname').value, $('keepLocal').checked);
+            say('meStatus', 'The nickname is yours. Copy the device link now and keep it safe.');
+            $('copyLinkBtn').focus();
+        } catch (error) {
+            say('meStatus', explain(error));
+        }
+        button.disabled = false;
     });
 
-    restoreBtn.addEventListener('click', function () {
-        publish({ mode: 'local', seed: null });
+    $('copyLinkBtn').addEventListener('click', async function () {
+        const link = `${location.href.split('#')[0]}#device=${store.read().key}`;
+        try {
+            await navigator.clipboard.writeText(link);
+            say('meStatus', 'Device link copied.');
+        } catch (error) {
+            $('linkField').hidden = false;
+            $('linkField').value = link;
+            $('linkField').select();
+            say('meStatus', 'Copy the link from the box above.');
+        }
     });
 
-    /* --- start up --- */
+    $('exportBtn').addEventListener('click', function () {
+        const url = URL.createObjectURL(new Blob(['\ufeff', SealStats.toCsv(store.read().events)], { type: 'text/csv' }));
+        const link = make('a');
+        link.href = url;
+        link.download = `seals-${today}.csv`;
+        link.click();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+    });
 
-    function setBadge(connected) {
-        syncBadge.textContent = connected ? 'shared · live' : 'local only';
-        syncBadge.classList.toggle('badge-live', connected);
-        syncBadge.title = connected
-            ? 'Everyone looking at this page sees the same phoques.'
-            : 'No connection to the shared state — your choice stays on this device.';
+    document.querySelectorAll('dialog [data-close]').forEach(function (button) {
+        button.addEventListener('click', function () { button.closest('dialog').close(); });
+    });
+    $('deleteBtn').addEventListener('click', function () {
+        const state = store.read();
+        $('deleteText').textContent = state.key
+            ? `This removes ${state.nickname}'s nickname and whole log, here and online. It cannot be undone.`
+            : 'This removes the log from this device. It cannot be undone.';
+        say('deleteStatus', '');
+        $('deleteDialog').showModal();
+    });
+    $('deleteConfirm').addEventListener('click', async function () {
+        this.disabled = true;
+        try {
+            await store.deleteEverything();
+            $('deleteDialog').close();
+            $('linkField').hidden = true;
+            $('linkField').value = '';
+            say('meStatus', 'Everything is deleted.');
+        } catch (error) {
+            say('deleteStatus', `Nothing was deleted. ${explain(error)}`);
+        }
+        this.disabled = false;
+    });
+
+    /* --- device links --- */
+
+    async function openDeviceLink() {
+        const match = location.hash.match(/^#device=([0-9a-f]{64})$/);
+        if (!match) return;
+        // Out of the address bar and the history right away: it is a key.
+        history.replaceState(null, '', location.pathname + location.search);
+        const key = match[1];
+        const state = store.read();
+        if (state.key === key) { toast(`This is already ${state.nickname}'s log`); return; }
+        let log;
+        try { log = await store.peek(key); } catch (error) { toast(explain(error)); return; }
+
+        const extra = !state.key && state.events.length > 0;
+        $('adoptTitle').textContent = `Open ${log.nickname}'s log here?`;
+        $('adoptText').textContent = state.key
+            ? `This browser currently holds ${state.nickname}'s log. Copy that device link first, or this browser will lose access to it.`
+            : 'This browser will be able to see and change it.';
+        $('adoptKeepRow').hidden = !extra;
+        $('adoptKeep').checked = true;
+        $('adoptKeepText').textContent = 'Add the seals already logged on this device (otherwise they are removed)';
+        $('adoptConfirm').onclick = function () {
+            $('adoptDialog').close();
+            store.adopt(key, log, extra && $('adoptKeep').checked);
+        };
+        $('adoptDialog').showModal();
     }
 
-    state = readLocalState();
-    setBadge(false);
+    /* --- chart tooltip --- */
+
+    const tip = $('tip');
+    function moveTip(event) {
+        const text = event.target.dataset && event.target.closest('[data-tip]') && event.target.closest('[data-tip]').dataset.tip;
+        tip.hidden = !text;
+        if (!text) return;
+        tip.textContent = text;
+        const width = tip.offsetWidth;
+        tip.style.left = `${Math.max(8, Math.min(innerWidth - width - 8, event.clientX - width / 2))}px`;
+        tip.style.top = `${event.clientY - tip.offsetHeight - 14}px`;
+    }
+    ['bars', 'year'].forEach(function (id) {
+        $(id).addEventListener('pointermove', moveTip);
+        $(id).addEventListener('pointerdown', moveTip);
+        $(id).addEventListener('pointerleave', function () { tip.hidden = true; });
+    });
+    window.addEventListener('scroll', function () { tip.hidden = true; }, { passive: true });
+
+    /* --- time passing --- */
+
+    function checkDay() {
+        const now = new Date();
+        document.body.dataset.sky = SealScene.phase(now.getHours());
+        const day = SealStats.localDay(now);
+        $('pastDay').max = day;
+        if (day !== today) { today = day; render(); }
+    }
+    setInterval(checkDay, 15000);
+    setInterval(function () { if (!document.hidden) store.sync(); }, 120000);
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) { checkDay(); store.sync(); }
+    });
+    window.addEventListener('online', function () { store.sync(); });
+    window.addEventListener('storage', function (event) { store.changedElsewhere(event.key); });
+    window.addEventListener('hashchange', openDeviceLink);
+
+    /* --- background life --- */
+
+    const ambient = SealAmbient.create($('scene'), $('sea'));
+    SealAmbient.current = ambient;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let paused = false;
+    try { paused = storage.getItem('sealday:paused') === '1'; } catch (error) { /* blocked */ }
+    function applyMotion() {
+        $('motionBtn').hidden = reduced.matches;
+        $('motionBtn').textContent = paused ? 'Play animations' : 'Pause animations';
+        document.body.classList.toggle('still', paused);
+        ambient.setOn(!paused && !reduced.matches);
+    }
+    $('motionBtn').addEventListener('click', function () {
+        paused = !paused;
+        try { storage.setItem('sealday:paused', paused ? '1' : '0'); } catch (error) { /* blocked */ }
+        applyMotion();
+    });
+    reduced.addEventListener('change', applyMotion);
+
+    /* --- start --- */
+
+    applyMotion();
+    checkDay();
+    $('pastDay').value = SealStats.addDays(today, -1);
+    store.onChange(render);
     render();
-
-    try {
-        firebase.initializeApp(firebaseConfig);
-        db = firebase.database();
-        stateRef = db.ref(STATE_PATH);
-
-        db.ref('.info/connected').on('value', function (snapshot) {
-            setBadge(snapshot.val() === true);
-        });
-
-        // Every tab renders from this one listener, so a change made anywhere
-        // shows up everywhere. Writes never happen from here — that would turn
-        // the echo of our own change into an endless write loop.
-        stateRef.on('value', function (snapshot) {
-            if (snapshot.val() === null) return;   // nobody has set it yet
-            if (writeTimer) return;                 // our own change is still settling
-            state = sanitise(snapshot.val());
-            writeLocalState(state);
-            render();
-        }, function (error) {
-            console.error('Could not read the shared state:', error);
-            stateRef = null;
-            setBadge(false);
-            setStatus('Running on this device only — the shared seal count is unreachable.');
-        });
-    } catch (error) {
-        console.error('Firebase is unavailable, staying local:', error);
-        stateRef = null;
-        setBadge(false);
-    }
+    store.sync();
+    openDeviceLink();
 });
