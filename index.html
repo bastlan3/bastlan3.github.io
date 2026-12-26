@@ -52,7 +52,10 @@
             color: #ffffff;
             text-decoration: none;
             text-transform: uppercase;
-            font-size: 16px;
+            font-size: 15px;
+            display: inline-block;
+            padding: 2px 4px;
+            vertical-align: middle;
         }
 
         header ul {
@@ -61,8 +64,8 @@
         }
 
         header li {
-            display: inline;
-            padding: 0 20px 0 20px;
+            display: inline-block;
+            padding: 0 11px;
         }
 
         header #branding {
@@ -211,6 +214,15 @@
         }
 
         /* Course List Link */
+        .showcase-actions {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 20px;
+        }
+
         .course-list-link {
             display: inline-block;
             margin-top: 20px;
@@ -218,12 +230,29 @@
             background-color: #DC143C;
             color: white;
             text-decoration: none;
+            border: 2px solid #DC143C;
             border-radius: 5px;
-            transition: background-color 0.3s;
+            transition: background-color 0.3s, border-color 0.3s, color 0.3s;
+        }
+
+        .showcase-actions .course-list-link {
+            margin-top: 0;
         }
 
         .course-list-link:hover {
             background-color: #8B0000;
+            border-color: #8B0000;
+        }
+
+        .course-list-link.secondary-link {
+            background-color: #21295C;
+            border-color: #21295C;
+            color: white;
+        }
+
+        .course-list-link.secondary-link:hover {
+            background-color: #161c40;
+            border-color: #161c40;
         }
 
         /* Footer */
@@ -325,6 +354,7 @@
                     <li><a href="#experience">Experience</a></li>
                     <li><a href="#skills">Skills</a></li>
                     <li><a href="#extracurricular">Extracuricular</a></li>
+                    <li><a href="projects.html">Side Projects</a></li>
                     <li><a href="#contact">Contact</a></li>
                 </ul>
             </nav>
@@ -336,7 +366,10 @@
             <img id="profile-image" src="images/a1701e84-0ce7-4a61-ba11-d733a3ac40d2.webp" alt="Bastien Le Lan">
             <h1>Data Science and Neuro-Computational Engineer</h1>
             <p>Bridging the gap between biological and artificial intelligence</p>
-            <a href="courses.html" class="course-list-link">View My Course List</a>
+            <div class="showcase-actions">
+                <a href="courses.html" class="course-list-link">View My Course List</a>
+                <a href="projects.html" class="course-list-link secondary-link">Side Projects</a>
+            </div>
         </div>
     </section>
 
